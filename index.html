@@ -2968,9 +2968,58 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
   );
 };
 
+const AdmDevicePin = ({user, changing, onUnlock, onExit}) => {
+  const key = 'petfiq_adm_device_pin_'+user.id;
+  const [record,setRecord] = useState(()=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}});
+  const [verified,setVerified] = useState(false);
+  const [pin,setPin] = useState('');
+  const [confirm,setConfirm] = useState('');
+  const [error,setError] = useState('');
+  const [busy,setBusy] = useState(false);
+  const setup = (!record && !/^\d{4}$/.test(String(user.pin||''))) || (changing && verified);
+  const hash = async (value,salt) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+value)))).map(x=>x.toString(16).padStart(2,'0')).join('');
+  const submit = async e => {
+    e.preventDefault(); if(busy || !/^\d{4}$/.test(pin)) return;
+    setBusy(true);setError('');
+    try {
+      if(setup){
+        if(pin!==confirm){setError('Os PINs não coincidem.');return;}
+        const salt=crypto.randomUUID();const next={salt,hash:await hash(pin,salt)};
+        localStorage.setItem(key,JSON.stringify(next));localStorage.removeItem(key+'_tries');setRecord(next);onUnlock();return;
+      }
+      const attempts=Number(localStorage.getItem(key+'_tries')||0);
+      if(attempts>=3){setError('Limite de tentativas. Entre novamente com sua senha.');return;}
+      const ok=record ? await hash(pin,record.salt)===record.hash : pin===String(user.pin);
+      if(!ok){localStorage.setItem(key+'_tries',String(attempts+1));setError('PIN incorreto. '+(2-attempts)+' tentativa(s) restante(s).');setPin('');return;}
+      localStorage.removeItem(key+'_tries');
+      if(changing){setVerified(true);setPin('');}else onUnlock();
+    }catch(e){setError('Não foi possível validar o PIN neste dispositivo.');}finally{setBusy(false);}
+  };
+  return <div className="min-h-screen admin-login-screen flex items-center justify-center p-4" style={{background:'#f8f0e4'}}><form onSubmit={submit} className="card w-full max-w-sm p-6 text-center">
+    <img src="/petfiq-admin-icon.svg" width="64" height="64" className="mx-auto mb-3" alt="PetfiQ ADM"/>
+    <h2 className="font-bold text-xl mb-2">PetfiQ ADM</h2><p className="text-sm mb-4">{setup?'Defina o PIN deste dispositivo':changing?'Confirme o PIN atual':'Digite seu PIN de 4 dígitos'}</p>
+    <input autoFocus aria-label="PIN" type="password" inputMode="numeric" autoComplete="off" maxLength={4} className="input-field text-center mb-3" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,4))}/>
+    {setup && <input aria-label="Confirmar PIN" placeholder="Confirme o PIN" type="password" inputMode="numeric" maxLength={4} className="input-field text-center mb-3" value={confirm} onChange={e=>setConfirm(e.target.value.replace(/\D/g,'').slice(0,4))}/>}
+    {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+    <button type="submit" disabled={busy||pin.length!==4||(setup&&confirm.length!==4)} className="btn-primary w-full mb-3">{setup?'Salvar PIN':'Entrar'}</button>
+    <button type="button" className="text-sm underline" onClick={()=>{onExit();}}>Voltar ao login</button>
+  </form></div>;
+};
+
 const App = () => {
   const adminAppMode = (window.location.hostname === 'petfiq-adm.vercel.app' || window.location.hostname.startsWith('petfiq-adm-') || window.location.pathname === '/adm' || window.location.pathname.startsWith('/adm/') || new URLSearchParams(window.location.search).get('adm_app') === '1');
   const [user, setUser] = useState(null);
+  const [admUnlocked, setAdmUnlocked] = useState(false);
+  const [admChanging, setAdmChanging] = useState(false);
+  useEffect(() => {
+    if (!adminAppMode || !admUnlocked) return;
+    let timer;
+    const reset = () => { clearTimeout(timer); timer = setTimeout(() => {setAdmUnlocked(false);setAdmChanging(false);}, 300000); };
+    const events = ['pointerdown','keydown','touchstart'];
+    events.forEach(e => window.addEventListener(e,reset));
+    reset();
+    return () => {clearTimeout(timer);events.forEach(e=>window.removeEventListener(e,reset));};
+  }, [adminAppMode,admUnlocked]);
   const [view, setView] = useState(adminAppMode ? 'login' : 'landing');
   const [pets, setPets] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -3043,7 +3092,7 @@ const App = () => {
 
   const handleLogin = (u) => {
     setUser(u);
-    if (adminAppMode) { setView('admin'); return; } 
+    if (adminAppMode) { localStorage.removeItem('petfiq_adm_device_pin_'+u.id+'_tries'); setAdmUnlocked(false); setAdmChanging(false); setView('admin'); return; } 
     localStorage.setItem('rgpet_sessao', JSON.stringify({ userId: u.id })); 
     if (codigoInicial) {
       setView('newPet');
@@ -3052,7 +3101,7 @@ const App = () => {
     }
   };
 
-  const handleLogout = () => { setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
+  const handleLogout = () => { setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
   
   const handleUnlockPin = async () => {
     const saved = JSON.parse(localStorage.getItem('rgpet_sessao') || '{}');
@@ -3071,6 +3120,7 @@ const App = () => {
   if (publicId) return <PublicPetView publicId={publicId} />;
   if (adminAppMode) {
     if (!user) return <LoginScreen adminOnly={true} onLogin={handleLogin} initialRegister={false} onBackToLanding={()=>{}} />;
+    if (!admUnlocked || admChanging) return <AdmDevicePin key={String(user.id)+String(admChanging)} user={user} changing={admChanging} onUnlock={()=>{setAdmChanging(false);setAdmUnlocked(true);}} onExit={handleLogout}/>;
     return <div className="min-h-screen admin-app-content" style={{background:'#f8f0e4'}}>
       <header className="admin-app-header sticky top-0 z-40">
         <div className="mx-auto px-4 py-3 flex items-center justify-between gap-3" style={{maxWidth:1200}}>
@@ -3078,6 +3128,7 @@ const App = () => {
             <img src="/petfiq-admin-icon.svg" width="40" height="40" alt="PetfiQ ADM"/>
             <div><div className="text-base font-bold">PetfiQ ADM</div><div className="text-xs" style={{color:'#e3c998'}}>Central Cão Leotta</div></div>
           </div>
+          <button type="button" onClick={()=>setAdmChanging(true)} className="text-xs font-semibold text-white">Alterar PIN</button>
           <button type="button" onClick={handleLogout} className="rounded-xl px-4 py-2 text-sm font-semibold" style={{color:'#422719',background:'#f9ead1'}}>Sair</button>
         </div>
       </header>
