@@ -2367,6 +2367,31 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
 
   const toggleMode = async () => { await sb.from('configuracoes').update({ payment_mode: settings.payment_mode==='auto'?'manual':'auto' }).eq('id', 1); onRefresh(); };
   const salvarPrecos = async () => { await sb.from('configuracoes').update({ price_combo1: parseFloat(precos.c1), price_combo2: parseFloat(precos.c2) }).eq('id', 1); alert('Preços atualizados!'); onRefresh(); };
+  const [liberandoPet,setLiberandoPet] = useState(null);
+  const liberarDocumentosManual = async pet => {
+    if(liberandoPet!==null) return;
+    const chave = String(pet.id);
+    const entrada = window.prompt('Confirme o valor efetivamente recebido fora do Mercado Pago para os documentos de '+pet.nome+' (R$). Use 0 para cortesia.',String(settings.price_combo1));
+    if(entrada===null) return;
+    const valor = Number(entrada.trim().replace(',','.'));
+    if(!entrada.trim() || !Number.isFinite(valor) || valor<0 || Math.round(valor*100)/100!==valor){alert('Informe um valor válido em reais.');return;}
+    if(!window.confirm('Confirmar liberação manual dos documentos de '+pet.nome+' por R$ '+valor.toFixed(2)+'?'))return;
+    setLiberandoPet(chave);
+    try{
+      const {data:atuais,error:consultaErro}=await sb.from('pedidos').select('id,status,metodo').eq('pet_id',pet.id).eq('tutor_id',pet.tutor_id).eq('tipo','combo1').order('id',{ascending:false});
+      if(consultaErro)throw consultaErro;
+      if(atuais?.some(p=>p.status==='pago')){alert('Os documentos já estão liberados.');await onRefresh();return;}
+      const pendente=atuais?.find(p=>p.status==='pendente');
+      const campos={status:'pago',metodo:'manual',valor};
+      const resultado=pendente
+        ? await sb.from('pedidos').update(campos).eq('id',pendente.id).eq('status','pendente').select('id,status')
+        : await sb.from('pedidos').insert([{id:Date.now(),pet_id:pet.id,tutor_id:pet.tutor_id,tipo:'combo1',valor_base:Number(settings.price_combo1),cupom:null,...campos}]).select('id,status');
+      if(resultado.error)throw resultado.error;
+      if(!resultado.data?.some(p=>p.status==='pago'))throw new Error('O banco não confirmou a liberação.');
+      await onRefresh();alert('Documentos liberados manualmente e confirmados no banco!');
+    }catch(e){alert('Não foi possível liberar: '+(e.message||'erro desconhecido'));}
+    finally{setLiberandoPet(null);}
+  };
   const aprovarPedido = async (id) => {
     const {data,error} = await sb.from('pedidos').update({status:'pago'}).eq('id',id).eq('status','pendente').select('id,status');
     if(error || !data?.some(p=>String(p.id)===String(id)&&p.status==='pago')){
@@ -2688,7 +2713,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
                     <div className="flex gap-2 mt-2">
                       <button onClick={()=>excluirPedidoAdmin(o)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{border:'1px solid #dc2626',color:'#b91c1c'}}>Excluir</button>
                       {o.status === 'pendente' && (
-                        <button onClick={()=>aprovarPedido(o.id)} className="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold flex-1">✓ Aprovar</button>
+                        <button onClick={()=>aprovarPedido(o.id)} className="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold flex-1">✓ Liberar pedido</button>
                       )}
                       {o.status === 'pendente' && (
                         <button onClick={()=>abrirWhatsApp(t?.whatsapp || t?.telefone, t?.nome, pet?.nome)} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex-1" style={{backgroundColor:'#25D366'}}>💬 WhatsApp</button>
@@ -2796,6 +2821,11 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
                     <div className="text-[10px] text-gray-500">{pet.registro_id || 'CL-'+String(pet.id).slice(-6)}</div>
                     {pet.is_lost && <div className="text-[11px] mt-1" style={{color:'#9f2222'}}>📍 {[pet.bairro_desaparecimento,pet.cidade_desaparecimento,pet.uf_desaparecimento].filter(Boolean).join(' · ')||'Região não informada'}</div>}
                   </div>
+                </div>
+                <div className="mt-3">
+                  {orders.some(o=>String(o.pet_id)===String(pet.id)&&o.tipo==='combo1'&&o.status==='pago')
+                    ? <div className="text-xs font-bold text-green-700">✓ Documentos liberados</div>
+                    : <button type="button" disabled={liberandoPet!==null} onClick={()=>liberarDocumentosManual(pet)} className="btn-primary w-full px-3 py-2 rounded-lg text-xs font-semibold">{liberandoPet===String(pet.id)?'Liberando…':'Liberar documentos manualmente'}</button>}
                 </div>
                 <div className="flex gap-2 mt-3" role="group" aria-label={'Situação do pet '+pet.nome}>
                   <button type="button" disabled={pet.is_lost===true} onClick={()=>atualizarStatusPetADM(pet,true)} className="flex-1 px-3 py-2 rounded-lg text-xs font-bold" style={pet.is_lost ? {background:'#b91c1c',color:'#fff',border:'1px solid #991b1b'} : {background:'#e5e7eb',color:'#4b5563',border:'1px solid #d1d5db'}}>⚠ Perdido</button>
