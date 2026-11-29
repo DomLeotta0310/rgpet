@@ -1962,9 +1962,7 @@ const MuralPublicoPerdidos = () => {
   useEffect(()=>{
     let ativo=true;
     const buscar=async()=>{
-      const {data,error}=await sb.from('pets')
-        .select('id,public_id,nome,foto,especie,raca,bairro_desaparecimento,cidade_desaparecimento,uf_desaparecimento,is_lost')
-        .eq('is_lost',true).order('id',{ascending:false});
+      const {data,error}=await sb.rpc('petfiq_public_lost');
       if(!ativo)return;
       if(error) setErro('Não foi possível carregar a lista agora. Tente novamente.');
       else setPetsPerdidos((data||[]).filter(p=>p.public_id));
@@ -2018,13 +2016,16 @@ const MuralPublicoPerdidos = () => {
 };
 
 const PublicPetView = ({ publicId }) => {
+  const [erroConsulta,setErroConsulta]=useState(false);
   const [pet, setPet] = useState(null);
   const [tutor, setTutor] = useState(null);
   const [carregando, setCarregando] = useState(true);
   useEffect(() => {
     let ativo = true;
     (async () => {
-      const { data: petData } = await sb.from('pets').select('*').eq('public_id', publicId).maybeSingle();
+      const {data: identificacao,error} = await sb.rpc('petfiq_public_pet',{code:publicId});
+      if(error){if(ativo){setErroConsulta(true);setCarregando(false);}return;}
+      const petData=identificacao?.pet;
       if (!ativo) return;
       if (petData) {
         setPet(petData);
@@ -2033,7 +2034,7 @@ const PublicPetView = ({ publicId }) => {
         sb.rpc('registrar_leitura_petfiq', {p_public_id: publicId}).then(({error}) => {
           if (error) console.warn('Registro de leitura indisponível');
         });
-        const { data: tutorData } = await sb.from('tutores').select('*').eq('id', petData.tutor_id).maybeSingle();
+        const tutorData=identificacao?.tutor;
         if (ativo) setTutor(tutorData);
       }
       if (ativo) setCarregando(false);
@@ -2042,6 +2043,7 @@ const PublicPetView = ({ publicId }) => {
   }, [publicId]);
 
   if (carregando) return <div className="min-h-screen flex items-center justify-center p-4"><div className="spinner"></div></div>;
+  if (erroConsulta) return <div className="min-h-screen flex items-center justify-center p-4"><div className="card text-center">Não foi possível consultar a identificação agora. Tente novamente.<button type="button" onClick={()=>window.location.reload()} className="btn-primary block w-full py-3 mt-3 rounded-xl">Tentar novamente</button></div></div>;
   if (!pet) return (
     <div className="min-h-screen flex items-center justify-center p-4" style={{background:'#faf6ec'}}>
       <div className="card text-center" style={{border:'3px solid #bd9232'}}>
