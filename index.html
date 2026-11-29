@@ -574,6 +574,29 @@
   .petfiq-adm-app .admin-app-content .btn-primary { background:#563522; }
   .petfiq-adm-app .admin-app-content .card button:focus-visible { outline:3px solid #d3a65e; outline-offset:2px; }
   @media(min-width:1000px){.petfiq-adm-app .admin-app-content .grid.grid-cols-2.sm\\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr));}}
+
+/* Ajuste de encaixe dos documentos em telas estreitas. */
+@media screen and (max-width:480px) {
+  .documento-container { box-sizing:border-box; min-width:0; max-width:100%; }
+  .documento-container .pf-identidade { grid-template-columns:minmax(0,40%) minmax(0,1fr); gap:8px; }
+  .pf-identidade-foto,.pf-identidade-dados,.pf-adocao-identidade > div { min-width:0; max-width:100%; }
+  .pf-identidade-dados .documento-field { box-sizing:border-box; min-width:0; width:100%; padding:7px 8px; }
+  .pf-identidade-dados .documento-field-value { overflow-wrap:anywhere; font-size:clamp(12px,3.6vw,17px); }
+  .pf-identidade-extras { min-width:0; gap:4px; flex-wrap:nowrap; }
+  .pf-identidade-extras > .pf-qr-documento,.pf-identidade-extras > .pf-selo-final { flex:0 1 50%; width:50%; max-width:88px; min-width:0; height:auto; aspect-ratio:1; box-sizing:border-box; }
+  .pf-identidade-extras > .pf-qr-documento img { width:100%; height:auto; display:block; }
+  .pf-identidade-extras:has(> .pf-qr-documento):has(> .pf-selo-final)::before { margin:0 2px; width:1px; min-width:1px; }
+  .pf-adocao-identidade { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pf-adocao-nome { overflow-wrap:anywhere; }
+  .pf-adocao-seal { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,.65fr); gap:5px; }
+  .pf-adocao-seal .pf-selo-final { width:100%; max-width:65px; height:auto; aspect-ratio:1; }
+  .pf-adocao-seal > span:last-child { width:100%!important; font-size:clamp(16px,6vw,28px)!important; }
+  .pf-adocao-seal strong { font-size:clamp(18px,6vw,26px); }
+  .pf-adocao-seal > div:nth-child(2) p { overflow-wrap:anywhere; }
+}
+.pf-mural-apresentacao { background:#fffbf0; border:2px solid #b58c30; border-radius:12px; padding:16px; text-align:center; color:#1a3c2e; }
+.pf-mural-apresentacao img { width:112px; height:112px; max-width:100%; display:block; margin:12px auto; }
+@media print { .pf-mural-apresentacao { display:none!important; } }
 </style>
 </head>
 <body>
@@ -1151,7 +1174,16 @@ const ModoApresentacao = ({ pet, tutor, qrLiberado=false, onClose }) => {
           <RGDocumento pet={pet} tutor={tutor} qrLiberado={qrLiberado} />
           <CarteiraVacinas pet={pet} tutor={tutor} />
           <Certidao pet={pet} tutor={tutor} />
-              <CertificadoAdocao pet={pet} tutor={tutor} />
+          <CertificadoAdocao pet={pet} tutor={tutor} />
+          <section className="pf-mural-apresentacao">
+            <h2 className="font-bold text-base">Ajude um pet perdido a voltar para casa</h2>
+            <a href="https://rgpet.vercel.app/?perdidos=1" target="_blank" rel="noopener noreferrer" aria-label="Abrir mural de pets perdidos">
+              <img src={'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data='+encodeURIComponent('https://rgpet.vercel.app/?perdidos=1')} alt="QR Code da página de pets perdidos"/>
+            </a>
+            <p className="text-sm mb-3">Escaneie, conheça os pets desaparecidos e ajude a divulgar. Compartilhar pode ajudar um animal a reencontrar sua família.</p>
+            <a href="https://rgpet.vercel.app/?perdidos=1" target="_blank" rel="noopener noreferrer" className="block text-sm underline mb-3">Abrir página de pets perdidos</a>
+            <button type="button" className="btn-primary w-full py-3 rounded-xl font-semibold text-sm" onClick={async()=>{const resultado=await compartilharPetfiQ('PETS DESAPARECIDOS — PETFIQ',urlCompartilharMural,textoColetivoPerdidos);if(resultado==='copiado')alert('Link copiado para compartilhar!');}}>↗ Compartilhar pets perdidos</button>
+          </section>
         </div>
         <div className="text-center mt-6 text-[10px] text-gray-400">Toque em Fechar para voltar</div>
       </div>
