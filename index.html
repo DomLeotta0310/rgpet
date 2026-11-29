@@ -749,6 +749,15 @@ const LandingPage = ({ onLoginClick, onRegisterClick }) => (
   </div>
 );
 
+const perfilTutorSeguro = async () => {
+  const {data,error}=await sb.auth.getUser();
+  if(error || !data?.user?.email_confirmed_at) throw new Error('Sessão inválida ou e-mail não confirmado.');
+  if(data.user.app_metadata?.petfiq_admin===true) { await sb.auth.signOut({scope:'local'}); throw new Error('Use sua conta administrativa no PetfiQ ADM.'); }
+  const {data:perfil,error:falha}=await sb.from('tutores').select('id,nome,email,cpf,telefone,whatsapp,endereco,bairro,cidade,uf,cep,notificar_leitura_qr,notificar_pets_perdidos_regiao,auth_user_id').eq('auth_user_id',data.user.id).single();
+  if(falha || !perfil) throw new Error('Perfil indisponível. Procure o suporte.');
+  return perfil;
+};
+
 const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=false }) => {
   const [modo, setModo] = useState(adminOnly ? 'login' : initialRegister ? 'register' : 'login');
   const [form, setForm] = useState({ nome: '', email: '', senha: '', pin: '', notificar_leitura_qr: false, notificar_pets_perdidos_regiao: false });
@@ -777,20 +786,17 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
         onLogin({id:data.user.id,nome:data.user.user_metadata?.nome||'Administrador',email:data.user.email});
         return;
       }
+      const email=form.email.trim().toLowerCase();
       if (modo === 'register') {
-        if (!form.nome || !form.email || !form.senha) { setErro('Preencha todos os campos'); setCarregando(false); return; }
-        if (form.pin && form.pin.length !== 4) { setErro('O PIN precisa ter 4 dígitos'); setCarregando(false); return; }
-        const { data: existe } = await sb.from('tutores').select('id').eq('email', form.email).maybeSingle();
-        if (existe) { setErro('E-mail já cadastrado'); setCarregando(false); return; }
-        const novo = { id: Date.now(), nome: form.nome, email: form.email, senha: form.senha, pin: form.pin || null, cpf: null, telefone: null, whatsapp: null, endereco: null, bairro: null, cidade: null, uf: null, cep: null, notificar_leitura_qr: form.notificar_leitura_qr === true, notificar_pets_perdidos_regiao: form.notificar_pets_perdidos_regiao === true };
-        const { data, error } = await sb.from('tutores').insert([novo]).select().single();
-        if (error) { setErro('Erro ao cadastrar: ' + error.message); setCarregando(false); return; }
-        onLogin(data);
+        if (!form.nome.trim() || !email || form.senha.length < 8) throw new Error('Informe nome, e-mail e senha de pelo menos 8 caracteres.');
+        const {data,error}=await sb.auth.signUp({email,password:form.senha,options:{emailRedirectTo:'https://rgpet.vercel.app/',data:{nome:form.nome.trim(),notificar_leitura_qr:form.notificar_leitura_qr===true,notificar_pets_perdidos_regiao:form.notificar_pets_perdidos_regiao===true}}});
+        if(error) throw new Error('Não foi possível criar a conta. Use outro e-mail ou procure o suporte.');
+        if(!data.session){setModo('login');setMsg('Confirme sua conta pelo e-mail recebido e depois entre.');return;}
       } else {
-        const { data, error } = await sb.from('tutores').select('*').eq('email', form.email).eq('senha', form.senha).maybeSingle();
-        if (error || !data) { setErro('E-mail ou senha incorretos'); setCarregando(false); return; }
-        onLogin(data);
+        const {error}=await sb.auth.signInWithPassword({email,password:form.senha});
+        if(error) throw new Error('E-mail ou senha incorretos, ou conta ainda não confirmada.');
       }
+      try { onLogin(await perfilTutorSeguro()); } catch(e){await sb.auth.signOut({scope:'local'});throw e;}
     } catch (err) { setErro('Erro: ' + err.message); } finally { setCarregando(false); }
   };
 
@@ -842,11 +848,6 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
                     <input type={mostrarSenha?'text':'password'} className="input-field pr-12" value={form.senha} onChange={e=>setForm({...form,senha:e.target.value})} />
                     <button type="button" onClick={()=>setMostrarSenha(!mostrarSenha)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-lg" tabIndex={-1}>{mostrarSenha ? '🙈' : '👁️'}</button>
                   </div>
-                </div>
-                <div>
-                  <div className="label">PIN de 4 dígitos (opcional)</div>
-                  <input type="tel" inputMode="numeric" maxLength="4" className="input-field" placeholder="Ex: 1234" value={form.pin} onChange={e=>setForm({...form,pin:e.target.value.replace(/\D/g,'').slice(0,4)})} />
-                  <p className="text-[10px] text-gray-500 mt-1">Com PIN, você entra rapidinho depois sem digitar senha.</p>
                 </div>
                 <div className="rounded-xl p-3 space-y-3" style={{background:'#f8f3e6',border:'1px solid #d7c69b'}}>
                   <div className="font-semibold text-sm" style={{color:'#1a3c2e'}}>🔔 Avisos do PetfiQ (opcionais)</div>
@@ -1099,7 +1100,7 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
           <p className="text-xs text-gray-600">Os alertas regionais usarão o bairro, a cidade e o estado cadastrados acima. Salvar estas preferências não ativa ainda os avisos no celular; o serviço de notificações será configurado em outra etapa.</p>
         </div>
         <button onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{primeiroCadastro ? 'Salvar e cadastrar pet →' : salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
-        <div className="border-t pt-3" style={{display:primeiroCadastro?"none":undefined}}>
+        <div className="border-t pt-3" style={{display:"none"}}>
           <div className="label">PIN de acesso rápido (4 dígitos)</div>
           <div className="flex gap-2">
             <input type="tel" inputMode="numeric" maxLength="4" className="input-field" placeholder="0000" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,4))} />
@@ -3162,32 +3163,18 @@ const App = () => {
     document.addEventListener('visibilitychange', atualizarAoVoltar);
     window.addEventListener('focus', atualizarAoVoltar);
     if (adminAppMode) return; // O ADM independente sempre começa solicitando login.
-    const saved = localStorage.getItem('rgpet_sessao');
-    if (saved) {
-      try {
-        const s = JSON.parse(saved);
-        sb.from('tutores').select('*').eq('id', s.userId).maybeSingle().then(({ data }) => {
-          if (data) {
-            if (data.pin) { setNeedPin(true); setPinUser(data); }
-            else { 
-              setUser(data); 
-              setView(codigoParam ? 'newPet' : 'dashboard'); 
-            }
-          }
-        });
-      } catch {}
-    } else {
-      if (codigoParam) {
-        setView('login');
-        setRegisterMode(true);
-      }
-    }
+    localStorage.removeItem('rgpet_sessao');
+    (async()=>{try{
+      const {data}=await sb.auth.getSession();
+      if(data?.session){const perfil=await perfilTutorSeguro();setUser(perfil);setView(codigoParam?'newPet':'dashboard');await carregarDados();}
+      else if(codigoParam){setView('login');setRegisterMode(true);}
+    }catch{await sb.auth.signOut({scope:'local'});setView('login');}})();
   }, []);
 
   const handleLogin = (u) => {
     setUser(u);
     if (adminAppMode) { carregarDados(); localStorage.removeItem('petfiq_adm_device_pin_'+u.id+'_tries'); setAdmUnlocked(false); setAdmChanging(false); setView('admin'); return; } 
-    localStorage.setItem('rgpet_sessao', JSON.stringify({ userId: u.id })); 
+    carregarDados(); 
     if (codigoInicial) {
       setView('newPet');
     } else {
@@ -3195,19 +3182,10 @@ const App = () => {
     }
   };
 
-  const handleLogout = () => { if(adminAppMode) sb.auth.signOut({scope:'local'}); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
+  const handleLogout = () => { sb.auth.signOut({scope:'local'}); setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
   
-  const handleUnlockPin = async () => {
-    const saved = JSON.parse(localStorage.getItem('rgpet_sessao') || '{}');
-    const { data } = await sb.from('tutores').select('*').eq('id', saved.userId).maybeSingle();
-    if (data) { 
-      setUser(data); 
-      setView(codigoInicial ? 'newPet' : 'dashboard'); 
-      setNeedPin(false); 
-      setPinUser(null); 
-    }
-  };
-  
+  const handleUnlockPin = async () => { setNeedPin(false); setPinUser(null); setView('login'); };
+
   const handleUsarSenha = () => { localStorage.removeItem('rgpet_sessao'); setNeedPin(false); setUser(null); setPinUser(null); setView('login'); };
 
   if (new URLSearchParams(window.location.search).get('perdidos') === '1') return <MuralPublicoPerdidos />;
