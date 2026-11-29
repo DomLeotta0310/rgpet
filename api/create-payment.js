@@ -7,7 +7,7 @@ const moneyInCents = v => {
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', ROOT);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({error:'Método não permitido'});
@@ -22,7 +22,13 @@ export default async function handler(req, res) {
     if (!/^\d{1,18}$/.test(String(orderId ?? '')) || !/^\d{1,18}$/.test(String(petId ?? '')) || !['combo1','combo2'].includes(tipo)) {
       return res.status(400).json({error:'Pedido inválido'});
     }
-    const headers={apikey:supabaseKey,Authorization:'Bearer '+supabaseKey};
+    const bearer=String(req.headers.authorization||'');
+    if(!/^Bearer [^\s]+$/.test(bearer)) return res.status(401).json({error:'Entre na sua conta para iniciar o pagamento'});
+    const headers={apikey:supabaseKey,Authorization:bearer};
+    const identityResp=await fetch(supabaseUrl+'/auth/v1/user',{headers});
+    if(!identityResp.ok) return res.status(401).json({error:'Sessão inválida'});
+    const identity=await identityResp.json();
+    if(!identity.id || !identity.email_confirmed_at) return res.status(401).json({error:'Conta não confirmada'});
     const endpoint = supabaseUrl+'/rest/v1/pedidos?id=eq.'+encodeURIComponent(String(orderId))+'&select=id,pet_id,tutor_id,tipo,valor,valor_base,cupom,status,metodo&limit=1';
     const orderResp = await fetch(endpoint,{headers});
     if (!orderResp.ok) return res.status(502).json({error:'Não foi possível conferir o pedido'});
@@ -61,9 +67,10 @@ export default async function handler(req, res) {
     if (!petResp.ok) return res.status(502).json({error:'Não foi possível conferir o pet'});
     const pet=(await petResp.json())?.[0];
     if (!pet || String(pet.tutor_id)!==String(pedido.tutor_id)) return res.status(400).json({error:'Pet não pertence ao pedido'});
-    const tutorResp=await fetch(supabaseUrl+'/rest/v1/tutores?id=eq.'+encodeURIComponent(String(pedido.tutor_id))+'&select=email&limit=1',{headers});
+    const tutorResp=await fetch(supabaseUrl+'/rest/v1/tutores?id=eq.'+encodeURIComponent(String(pedido.tutor_id))+'&select=email,auth_user_id&limit=1',{headers});
     if (!tutorResp.ok) return res.status(502).json({error:'Não foi possível conferir o tutor'});
     const tutor=(await tutorResp.json())?.[0];
+    if(!tutor || tutor.auth_user_id!==identity.id) return res.status(403).json({error:'Pedido não pertence à sua conta'});
     const title=tipo==='combo1'?'PetfiQ — Documentos digitais':'PetfiQ — QR Code virtual';
     const preference={
       items:[{title,quantity:1,unit_price:cents/100,currency_id:'BRL'}],
