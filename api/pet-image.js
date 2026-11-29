@@ -7,12 +7,12 @@ export default async function handler(req, res) {
   const key = process.env.SUPABASE_ANON_KEY;
   if (!key) return res.status(503).end();
   try {
-    const response = await fetch(url + '/rest/v1/pets?public_id=eq.' + encodeURIComponent(pet) + '&select=foto&limit=1', {
-      headers: { apikey:key, Authorization:'Bearer '+key }
+    const response = await fetch(url + '/rest/v1/rpc/petfiq_public_pet', {
+      method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({code:pet})
     });
     if (!response.ok) return res.status(502).end();
     const records = await response.json();
-    const foto = records?.[0]?.foto;
+    const foto = records?.pet?.foto;
     if (!foto || typeof foto !== 'string') return res.status(404).end();
     if (/^https:\/\//i.test(foto)) {
       // Evita usar este endpoint como proxy de URLs arbitrárias.
