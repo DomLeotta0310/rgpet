@@ -744,6 +744,16 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
     e.preventDefault();
     setErro(''); setCarregando(true);
     try {
+      if (adminOnly) {
+        const {data,error}=await sb.auth.signInWithPassword({email:form.email.trim(),password:form.senha});
+        if(error || data?.user?.app_metadata?.petfiq_admin!==true){
+          await sb.auth.signOut({scope:'local'});
+          setErro('Acesso administrativo não autorizado. Confira o e-mail e a senha da conta ADM.');
+          return;
+        }
+        onLogin({id:data.user.id,nome:data.user.user_metadata?.nome||'Administrador',email:data.user.email});
+        return;
+      }
       if (modo === 'register') {
         if (!form.nome || !form.email || !form.senha) { setErro('Preencha todos os campos'); setCarregando(false); return; }
         if (form.pin && form.pin.length !== 4) { setErro('O PIN precisa ter 4 dígitos'); setCarregando(false); return; }
@@ -758,8 +768,7 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
         if (error || !data) { setErro('E-mail ou senha incorretos'); setCarregando(false); return; }
         onLogin(data);
       }
-    } catch (err) { setErro('Erro: ' + err.message); }
-    setCarregando(false);
+    } catch (err) { setErro('Erro: ' + err.message); } finally { setCarregando(false); }
   };
 
   const voltarAoLogin = () => { setModo('login'); setErro(''); setMsg(''); setResetEtapa(1); setResetEmail(''); setNovaSenha(''); setForm({ nome: '', email: resetEmail, senha: '', pin: '' }); };
@@ -3099,7 +3108,7 @@ const App = () => {
     if (codigoParam) {
       setCodigoInicial(codigoParam);
     }
-    if (params.get('admin') === '1' || adminAppMode) setIsAdmin(true);
+    if (adminAppMode) setIsAdmin(true);
     if (pagamento === 'sucesso') { setMsgPagamento({ tipo: 'sucesso', texto: 'Retorno do pagamento recebido. Aguarde a confirmação do Mercado Pago para liberar os documentos.' }); setTimeout(() => setMsgPagamento(null), 8000); }
     else if (pagamento === 'falha' || pagamento === 'pendente') { setMsgPagamento({ tipo: 'aviso', texto: 'O pagamento ainda não foi confirmado. Se você já pagou, aguarde alguns segundos.' }); setTimeout(() => setMsgPagamento(null), 8000); }
     
@@ -3132,7 +3141,7 @@ const App = () => {
 
   const handleLogin = (u) => {
     setUser(u);
-    if (adminAppMode) { localStorage.removeItem('petfiq_adm_device_pin_'+u.id+'_tries'); setAdmUnlocked(false); setAdmChanging(false); setView('admin'); return; } 
+    if (adminAppMode) { carregarDados(); localStorage.removeItem('petfiq_adm_device_pin_'+u.id+'_tries'); setAdmUnlocked(false); setAdmChanging(false); setView('admin'); return; } 
     localStorage.setItem('rgpet_sessao', JSON.stringify({ userId: u.id })); 
     if (codigoInicial) {
       setView('newPet');
@@ -3141,7 +3150,7 @@ const App = () => {
     }
   };
 
-  const handleLogout = () => { setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
+  const handleLogout = () => { if(adminAppMode) sb.auth.signOut({scope:'local'}); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
   
   const handleUnlockPin = async () => {
     const saved = JSON.parse(localStorage.getItem('rgpet_sessao') || '{}');
