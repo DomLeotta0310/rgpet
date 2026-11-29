@@ -1017,15 +1017,17 @@ const Navbar = ({ user, currentView, onNavigate, onLogout, isAdmin }) => (
   </nav>
 );
 
-const TutorProfile = ({ user, onUpdate, onGerarPrevia }) => {
+const tutorCompleto = u => Boolean(u && String(u.nome||'').trim() && String(u.whatsapp||u.telefone||'').replace(/\D/g,'').length >= 10 && String(u.bairro||'').trim() && String(u.cidade||'').trim() && /^[a-z]{2}$/i.test(String(u.uf||'').trim()));
+const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, onConcluir }) => {
   const [form, setForm] = useState({...user, notificar_leitura_qr: user.notificar_leitura_qr === true, notificar_pets_perdidos_regiao: user.notificar_pets_perdidos_regiao === true});
   const [salvo, setSalvo] = useState(false);
   const [pin, setPin] = useState(user.pin || '');
   const [pinSalvo, setPinSalvo] = useState(false);
   const salvar = async () => {
+    if (primeiroCadastro && !tutorCompleto(form)) { alert('Preencha nome, telefone ou WhatsApp, bairro, cidade e UF antes de cadastrar o pet.'); return; }
     const { error } = await sb.from('tutores').update({ nome: form.nome, cpf: form.cpf, telefone: form.telefone, whatsapp: form.whatsapp, endereco: form.endereco, bairro: (form.bairro||'').trim(), cidade: form.cidade, uf: (form.uf||'').trim().toUpperCase(), cep: form.cep, notificar_leitura_qr: form.notificar_leitura_qr === true, notificar_pets_perdidos_regiao: form.notificar_pets_perdidos_regiao === true }).eq('id', user.id);
     if (error) { alert('Erro ao salvar: ' + error.message); return; }
-    onUpdate(form); setSalvo(true); setTimeout(()=>setSalvo(false), 2000);
+    onUpdate(form); setSalvo(true); setTimeout(()=>setSalvo(false), 2000); if(primeiroCadastro && onConcluir) onConcluir();
   };
   const salvarPin = async () => {
     if (pin && pin.length !== 4) { alert('O PIN precisa ter 4 dígitos'); return; }
@@ -1035,7 +1037,7 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia }) => {
   };
   return (
     <div className="mobile-container p-4">
-      <h1 className="text-xl font-bold mb-1">Meus dados de tutor</h1>
+      <h1 className="text-xl font-bold mb-1">{primeiroCadastro ? "1 de 2 — Cadastro do tutor" : "Meus dados de tutor"}</h1>
       <p className="text-xs text-gray-500 mb-4">Esses dados aparecem no RG de todos os seus pets.</p>
       <div className="card space-y-3">
         <div><div className="label">Nome completo</div><input className="input-field" value={form.nome||''} onChange={e=>setForm({...form,nome:e.target.value})} /></div>
@@ -1064,15 +1066,15 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia }) => {
           </label>
           <p className="text-xs text-gray-600">Os alertas regionais usarão o bairro, a cidade e o estado cadastrados acima. Salvar estas preferências não ativa ainda os avisos no celular; o serviço de notificações será configurado em outra etapa.</p>
         </div>
-        <button onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
-        <div className="border-t pt-3">
+        <button onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{primeiroCadastro ? 'Salvar e cadastrar pet →' : salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
+        <div className="border-t pt-3" style={{display:primeiroCadastro?"none":undefined}}>
           <div className="label">PIN de acesso rápido (4 dígitos)</div>
           <div className="flex gap-2">
             <input type="tel" inputMode="numeric" maxLength="4" className="input-field" placeholder="0000" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,4))} />
             <button onClick={salvarPin} className="btn-primary px-4 rounded-xl font-semibold text-sm whitespace-nowrap">{pinSalvo ? '✓' : 'Salvar'}</button>
           </div>
         </div>
-        <button onClick={onGerarPrevia} className="w-full py-3 rounded-xl font-semibold" style={{border:'2px solid #1a3c2e', color:'#1a3c2e', backgroundColor:'transparent'}}>👁️ Prévia dos documentos</button>
+        <button onClick={onGerarPrevia} hidden={primeiroCadastro} className="w-full py-3 rounded-xl font-semibold" style={{border:'2px solid #1a3c2e', color:'#1a3c2e', backgroundColor:'transparent'}}>👁️ Prévia dos documentos</button>
       </div>
     </div>
   );
@@ -3135,6 +3137,7 @@ const App = () => {
       <AdminPanel user={user} pets={pets} orders={orders} coupons={coupons} settings={settings} onRefresh={carregarDados}/>
     </div>;
   }
+  if (user && !adminAppMode && !tutorCompleto(user)) return <div className="min-h-screen" style={{backgroundColor:'#faf6ec'}}><div className="mobile-container px-4 pt-3"><button type="button" onClick={handleLogout} className="text-xs underline text-gray-600">Sair</button></div><TutorProfile user={user} primeiroCadastro={true} onUpdate={u=>setUser(prev=>({...prev,...u}))} onConcluir={()=>setView('newPet')} onGerarPrevia={()=>{}} /></div>;
   if (needPin && !user && pinUser) return <PinScreen user={pinUser} onUnlock={handleUnlockPin} onUsarSenha={handleUsarSenha} />;
   if (!user) {
     if (view === 'landing') return <LandingPage onLoginClick={()=>{setRegisterMode(false);setView('login');}} onRegisterClick={()=>{setRegisterMode(true);setView('login');}} />;
