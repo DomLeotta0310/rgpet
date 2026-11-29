@@ -1395,7 +1395,7 @@ const Certidao = ({pet,tutor}) => {
  </section>;
 };
 
-const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial }) => {
+const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquirido=false, qrPendente=false, precoQR, onAdquirirQR }) => {
   const emEdicao = !!initialPet;
   const [form, setForm] = useState(initialPet ? {
     nome: initialPet.nome || '', raca: initialPet.raca || '', porte: initialPet.porte || '', idade: initialPet.idade || '',
@@ -1454,7 +1454,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial }) => {
     setStatusPerdido(perdido);
   };
 
-  const salvar = async () => {
+  const salvar = async (destino) => {
     if (!form.nome) { alert('Informe o nome do pet'); return; }
     if (!form.especie) { alert('Por favor, selecione se o pet é Cão ou Gato.'); return; }
     setSalvando(true);
@@ -1473,7 +1473,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial }) => {
     if (emEdicao) {
       const { data, error } = await sb.from('pets').update({ nome: form.nome, especie: form.especie, raca: form.raca, porte: form.porte, sexo: form.sexo, castrado: form.castrado, peso: form.peso, cor_pelagem: form.cor_pelagem, idade: form.idade, data_nascimento: form.data_nascimento, local_nascimento: form.local_nascimento, pai: form.pai, mae: form.mae, foto: form.foto, tem_microchip: form.tem_microchip, microchip: form.microchip, saude: form.saude, emergencia: form.emergencia, vaccinations: vacinas }).eq('id', initialPet.id).select().single();
       if (error) { alert('Erro: ' + error.message); setSalvando(false); return; }
-      onSaved(data);
+      if(destino==='qr' && onAdquirirQR) onAdquirirQR(data); else onSaved(data);
     } else {
       const registroId = 'CL-' + String(Date.now()).slice(-6) + '-' + Math.floor(Math.random()*900+100);
       const pet = { id: Date.now(), tutor_id: user.id, public_id: finalPublicId, registro_id: registroId, data_registro: new Date().toISOString(), nome: form.nome, especie: form.especie, raca: form.raca, porte: form.porte, sexo: form.sexo, castrado: form.castrado, peso: form.peso, cor_pelagem: form.cor_pelagem, idade: form.idade, data_nascimento: form.data_nascimento, local_nascimento: form.local_nascimento, pai: form.pai, mae: form.mae, foto: form.foto, tem_microchip: form.tem_microchip, microchip: form.microchip, saude: form.saude, emergencia: form.emergencia, vaccinations: vacinas, is_lost: statusPerdido, ...(statusPerdido ? {perdido_em:new Date().toISOString(), bairro_desaparecimento:localDesaparecimento.bairro,cidade_desaparecimento:localDesaparecimento.cidade,uf_desaparecimento:localDesaparecimento.uf} : {}) };
@@ -1635,6 +1635,12 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial }) => {
         <div><div className="label">Telefone / WhatsApp</div><input className="input-field" value={form.emergencia.telefone} onChange={e=>setForm({...form,emergencia:{...form.emergencia,telefone:e.target.value}})} /></div>
       </div>
 
+      {emEdicao && onAdquirirQR && <div className="card mb-3 space-y-2" style={{border:'1px solid #e8dfc8'}}>
+        <h2 className="font-semibold text-sm">🏷️ QR Code de identificação</h2>
+        <p className="text-xs text-gray-600">{qrAdquirido?'O QR Code deste pet já está liberado.':qrPendente?'Existe um pedido de QR Code aguardando confirmação.':'Adquira o QR Code para acessar a identificação pública do seu pet.'}</p>
+        {!qrAdquirido && !qrPendente && Number.isFinite(Number(precoQR)) && <div className="font-bold text-sm">R$ {Number(precoQR).toFixed(2).replace('.',',')}</div>}
+        <button type="button" disabled={salvando||alterandoStatus} onClick={()=>salvar('qr')} className="btn-primary w-full py-3 rounded-xl font-semibold text-sm" style={!qrAdquirido&&!qrPendente?{backgroundColor:'#eab308',color:'#1a3c2e'}:undefined}>{salvando?'Salvando...':qrAdquirido?'Salvar e visualizar QR Code':qrPendente?'Salvar e acompanhar pedido':'Salvar e adquirir QR Code'}</button>
+      </div>}
       <div className="flex gap-2 mb-6">
         <button onClick={salvar} disabled={salvando} className="btn-primary flex-1 px-6 py-3 rounded-xl font-semibold">{salvando ? 'Salvando...' : (emEdicao ? '💾 Salvar alterações' : '💾 Salvar pet')}</button>
         <button onClick={onCancel} className="px-6 py-3 rounded-xl border border-gray-300">Cancelar</button>
@@ -3247,7 +3253,7 @@ const App = () => {
         }} onCancel={()=>{setCodigoInicial(null);setView('dashboard');}} />
       )}
       {petEditando && (
-        <PetForm user={user} initialPet={petEditando} onSaved={(p)=>{ carregarDados(); setPetEditando(null); setView('dashboard'); }} onCancel={()=>setPetEditando(null)} />
+        <PetForm user={user} initialPet={petEditando} qrAdquirido={orders.some(o=>String(o.pet_id)===String(petEditando.id)&&o.tipo==='combo2'&&o.status==='pago')} qrPendente={orders.some(o=>String(o.pet_id)===String(petEditando.id)&&o.tipo==='combo2'&&o.status==='pendente')} precoQR={settings.price_combo2} onAdquirirQR={(p)=>{const adquirido=orders.some(o=>String(o.pet_id)===String(p.id)&&o.tipo==='combo2'&&o.status==='pago');setPets(prev=>prev.map(item=>String(item.id)===String(p.id)?p:item));setPetSelecionado(p);setTabInicial(adquirido?'qrcode':'pagamento');setPetEditando(null);setView('dashboard');carregarDados();}} onSaved={(p)=>{ carregarDados(); setPetEditando(null); setView('dashboard'); }} onCancel={()=>setPetEditando(null)} />
       )}
       {view === 'dashboard' && petSelecionado && !petEditando && (
         <PetDetail user={user} pet={pets.find(p=>p.id===petSelecionado.id)||petSelecionado} orders={orders} coupons={coupons} settings={settings} onRefresh={carregarDados} onBack={()=>{setPetSelecionado(null);setTabInicial(null);}} onEdit={()=>setPetEditando(petSelecionado)} initialTab={tabInicial} />
