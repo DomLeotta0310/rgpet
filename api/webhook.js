@@ -5,7 +5,7 @@ export default async function handler(req,res) {
   if(!['POST','GET'].includes(req.method)) return res.status(405).json({error:'Método não permitido'});
   const token=process.env.MP_ACCESS_TOKEN;
   const supabaseUrl=process.env.SUPABASE_URL||BASE;
-  const key=process.env.SUPABASE_ANON_KEY;
+  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!token||!key) return res.status(503).json({error:'Serviço de pagamento indisponível'});
   try {
     const payload=typeof req.body==='string'?JSON.parse(req.body):req.body;
