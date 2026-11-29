@@ -1082,8 +1082,8 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
 
 const Dashboard = ({ user, pets, orders, onOpenPet, onNewPet, onVerPet, onEditPet, carregando }) => {
   const petsDoUsuario = pets.filter(p => p.tutor_id === user.id);
-  const temCombo1 = (petId) => orders.some(o => o.pet_id===petId && o.tipo==='combo1' && o.status==='pago');
-  const temCombo2 = (petId) => orders.some(o => o.pet_id===petId && o.tipo==='combo2' && o.status==='pago');
+  const temCombo1 = (petId) => orders.some(o => String(o.pet_id)===String(petId) && o.tipo==='combo1' && o.status==='pago');
+  const temCombo2 = (petId) => orders.some(o => String(o.pet_id)===String(petId) && o.tipo==='combo2' && o.status==='pago');
   return (
     <div className="mobile-container p-4">
       <h1 className="text-xl font-bold mb-1">Meus animais</h1>
@@ -1628,7 +1628,7 @@ const PreviewScreen = ({ onBack }) => {
   const [cupomAplicado, setCupomAplicado] = useState(null);
   const [mostrarCupom, setMostrarCupom] = useState(false);
   const [processando, setProcessando] = useState(false);
-  const pedidosPet = orders.filter(o => o.pet_id === pet.id);
+  const pedidosPet = orders.filter(o => String(o.pet_id) === String(pet.id));
   const aplicarCupom = () => {
     const c = coupons.find(c => c.code.toLowerCase() === cupom.toLowerCase() && c.ativo);
     if (!c) { alert('Cupom inválido'); return; }
@@ -1726,9 +1726,9 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
   const [cupomAplicado, setCupomAplicado] = useState(null);
   const [mostrarCupom, setMostrarCupom] = useState(false);
   const [processando, setProcessando] = useState(false);
-  const temCombo1 = orders.some(o => o.pet_id===pet.id && o.tipo==='combo1' && o.status==='pago');
-  const temCombo2 = orders.some(o => o.pet_id===pet.id && o.tipo==='combo2' && o.status==='pago');
-  const pedidosPet = orders.filter(o => o.pet_id === pet.id);
+  const temCombo1 = orders.some(o => String(o.pet_id)===String(pet.id) && o.tipo==='combo1' && o.status==='pago');
+  const temCombo2 = orders.some(o => String(o.pet_id)===String(pet.id) && o.tipo==='combo2' && o.status==='pago');
+  const pedidosPet = orders.filter(o => String(o.pet_id) === String(pet.id));
   const aplicarCupom = () => {
     const c = coupons.find(c => c.code.toLowerCase() === cupom.toLowerCase() && c.ativo);
     if (!c) { alert('Cupom inválido'); return; }
@@ -2367,7 +2367,14 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
 
   const toggleMode = async () => { await sb.from('configuracoes').update({ payment_mode: settings.payment_mode==='auto'?'manual':'auto' }).eq('id', 1); onRefresh(); };
   const salvarPrecos = async () => { await sb.from('configuracoes').update({ price_combo1: parseFloat(precos.c1), price_combo2: parseFloat(precos.c2) }).eq('id', 1); alert('Preços atualizados!'); onRefresh(); };
-  const aprovarPedido = async (id) => { await sb.from('pedidos').update({ status: 'pago' }).eq('id', id); alert('Pedido aprovado!'); onRefresh(); };
+  const aprovarPedido = async (id) => {
+    const {data,error} = await sb.from('pedidos').update({status:'pago'}).eq('id',id).eq('status','pendente').select('id,status');
+    if(error || !data?.some(p=>String(p.id)===String(id)&&p.status==='pago')){
+      alert('Não foi possível confirmar a aprovação. '+(error?.message||'Nenhum pedido pendente foi atualizado.'));
+      await onRefresh();return;
+    }
+    await onRefresh();alert('Pedido aprovado e confirmado no banco de dados!');
+  };
   const criarCupom = async () => { if (!novoCupom.code) return; await sb.from('cupons').insert([{ code: novoCupom.code, desconto: novoCupom.desconto, ativo: true }]); setNovoCupom({ code:'', desconto: 100 }); onRefresh(); };
   const toggleCupom = async (code) => { const c = coupons.find(x => x.code === code); await sb.from('cupons').update({ ativo: !c.ativo }).eq('code', code); onRefresh(); };
   const atualizarStatusPetADM = async (pet, perdido) => {
@@ -3069,6 +3076,7 @@ const App = () => {
     carregarDados();
     const atualizarAoVoltar = () => { if (document.visibilityState === 'visible') carregarDados(); };
     document.addEventListener('visibilitychange', atualizarAoVoltar);
+    window.addEventListener('focus', atualizarAoVoltar);
     if (adminAppMode) return; // O ADM independente sempre começa solicitando login.
     const saved = localStorage.getItem('rgpet_sessao');
     if (saved) {
