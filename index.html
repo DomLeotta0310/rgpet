@@ -2374,7 +2374,17 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
     })();
   }, [pets]);
 
-  const toggleMode = async () => { await sb.from('configuracoes').update({ payment_mode: settings.payment_mode==='auto'?'manual':'auto' }).eq('id', 1); onRefresh(); };
+  const [alterandoModo,setAlterandoModo] = useState(false);
+  const toggleMode = async modo => {
+    if(alterandoModo || !['auto','manual'].includes(modo) || settings.payment_mode===modo) return;
+    setAlterandoModo(true);
+    try {
+      const {data,error}=await sb.from('configuracoes').update({payment_mode:modo}).eq('id',1).select('payment_mode');
+      if(error || !data?.some(x=>x.payment_mode===modo)) throw new Error(error?.message || 'O banco não confirmou a alteração.');
+      await onRefresh();
+    } catch(e){alert('Não foi possível alterar o modo de pagamento: '+e.message);}
+    finally{setAlterandoModo(false);}
+  };
   const salvarPrecos = async () => { await sb.from('configuracoes').update({ price_combo1: parseFloat(precos.c1), price_combo2: parseFloat(precos.c2) }).eq('id', 1); alert('Preços atualizados!'); onRefresh(); };
   const [liberandoPet,setLiberandoPet] = useState(null);
   const liberarDocumentosManual = async pet => {
@@ -2689,9 +2699,12 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
 
       {aba === 'pedidos' && (
         <>
-          <div className="card mb-3 flex justify-between items-center">
+          <div className="card mb-3">
             <div><div className="font-bold text-sm">Modo de pagamento</div><div className="text-xs text-gray-500">Atual: <strong>{settings.payment_mode === 'auto' ? 'Automático' : 'Manual'}</strong></div></div>
-            <button onClick={toggleMode} className="px-4 py-2 rounded-xl text-white font-semibold text-xs" style={{backgroundColor: settings.payment_mode==='auto' ? '#16a34a' : '#ca8a04'}}>→ {settings.payment_mode==='auto'?'Manual':'Auto'}</button>
+            <div className="grid grid-cols-2 gap-2 mt-3" role="group" aria-label="Modo de pagamento">
+              {[['manual','Manual'],['auto','Automático']].map(([modo,rotulo])=><button key={modo} type="button" disabled={alterandoModo} aria-pressed={settings.payment_mode===modo} onClick={()=>toggleMode(modo)} className="px-3 py-3 rounded-xl font-semibold text-sm" style={settings.payment_mode===modo?{backgroundColor:'#15803d',color:'#fff',border:'1px solid #166534'}:{backgroundColor:'#f3f4f6',color:'#4b5563',border:'1px solid #d1d5db'}}>{settings.payment_mode===modo?'✓ ':''}{rotulo}</button>)}
+            </div>
+            <p className="text-xs text-gray-500 mt-2">{alterandoModo?'Salvando…':settings.payment_mode==='auto'?'Confirmação pelo Mercado Pago. A liberação manual na ADM continua disponível.':'Confirmação manual pela ADM.'}</p>
           </div>
           <div className="flex gap-1 mb-3 flex-wrap">
             {[['todos','Todos'],['pagos','Pagos'],['pendentes','Pendentes']].map(([k,label]) => (
