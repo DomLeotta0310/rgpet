@@ -13,12 +13,12 @@ export default async function handler(req,res) {
   if (!key) return res.status(503).send('Compartilhamento indisponível');
   let registro;
   try {
-    const response = await fetch(url+'/rest/v1/pets?public_id=eq.'+encodeURIComponent(petId)+'&select=nome,is_lost&limit=1', {
-      headers:{apikey:key,Authorization:'Bearer '+key}
+    const response = await fetch(url+'/rest/v1/rpc/petfiq_public_pet', {
+      method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({code:petId})
     });
     if (!response.ok) return res.status(502).send('Consulta indisponível');
     const dados = await response.json();
-    registro = dados?.[0];
+    registro = dados?.pet;
   } catch (_) { return res.status(502).send('Consulta indisponível'); }
   if (!registro) return res.status(404).send('Pet não encontrado');
   const origin = 'https://rgpet.vercel.app';
