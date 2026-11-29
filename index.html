@@ -614,7 +614,10 @@ if ('serviceWorker' in navigator) {
 
 const SUPABASE_URL = 'https://hlptvfzthfdvjikogjek.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhscHR2Znp0aGZkdmppa29namVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxMzExNTUsImV4cCI6MjEwNTcwNzE1NX0.4niO7BWqH6hr_pNdjQy3bq2tScE8WOhQ0cLH3A3leEo';
+const recoveryLink = new URLSearchParams(window.location.search).get('recuperar')==='1' && new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery';
+let recoveryVerified=false;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY' && session) recoveryVerified=true;});
 
 const RACAS_DB = {
   'bulldog inglês': 'O Bulldog Inglês surgiu na Inglaterra e teve origem ligada a antigos cães de trabalho e de arena, atividades proibidas em 1835.',
@@ -800,6 +803,13 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
     } catch (err) { setErro('Erro: ' + err.message); } finally { setCarregando(false); }
   };
 
+  const solicitarRecuperacao=async(e)=>{
+    e.preventDefault();setErro('');setMsg('');setCarregando(true);
+    try {const {error}=await sb.auth.resetPasswordForEmail(resetEmail.trim().toLowerCase(),{redirectTo:(adminOnly?'https://petfiq-adm.vercel.app/':'https://rgpet.vercel.app/')+'?recuperar=1'});
+      if(error) throw error;
+      setMsg('Se a conta estiver cadastrada, você receberá um link para redefinir sua senha.');
+    }catch{setErro('Não foi possível enviar a solicitação agora. Tente novamente mais tarde.');}finally{setCarregando(false);}
+  };
   const voltarAoLogin = () => { setModo('login'); setErro(''); setMsg(''); setResetEtapa(1); setResetEmail(''); setNovaSenha(''); setForm({ nome: '', email: resetEmail, senha: '', pin: '' }); };
 
   return (
@@ -868,18 +878,27 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
             </>
           )}
           {modo === 'reset' && (
-            <div className="space-y-4">
+            <form className="space-y-4" onSubmit={solicitarRecuperacao}>
               <h1 className="text-xl font-bold">Recuperação de senha</h1>
-              <p className="text-sm text-gray-700">A troca de senha apenas por e-mail foi desativada por segurança. Estamos preparando uma recuperação com verificação de identidade.</p>
-              <p className="text-sm text-gray-700">Se você não consegue entrar, fale com o suporte do Cão Leotta. Não envie sua senha nem seu PIN pelo WhatsApp.</p>
-              <a className="btn-primary block text-center w-full py-3 rounded-xl font-semibold" href="https://wa.me/5511943833520?text=Ol%C3%A1%21%20Preciso%20de%20ajuda%20para%20recuperar%20o%20acesso%20%C3%A0%20minha%20conta%20PetfiQ." target="_blank" rel="noopener noreferrer">Falar com o suporte</a>
+              <p className="text-sm text-gray-700">Informe o e-mail da conta. A redefinição será feita por um link de verificação enviado ao seu e-mail.</p>
+              <div><div className="label">E-mail</div><input type="email" required className="input-field" value={resetEmail} onChange={e=>setResetEmail(e.target.value)}/></div>
+              {erro&&<p className="text-sm text-red-600" role="alert">{erro}</p>}
+              {msg&&<p className="text-sm text-green-700" role="status">{msg}</p>}
+              <button type="submit" disabled={carregando} className="btn-primary w-full py-3 rounded-xl font-semibold">{carregando?'Enviando...':'Enviar link de recuperação'}</button>
               <button type="button" className="text-sm underline text-gray-600 block mx-auto" onClick={voltarAoLogin}>Voltar ao login</button>
-            </div>
+            </form>
           )}
         </div>
       </div>
     </div>
   );
+};
+
+const RecoveryScreen=()=>{
+ const [senha,setSenha]=useState('');const [confirmacao,setConfirmacao]=useState('');const [erro,setErro]=useState('');const [ocupado,setOcupado]=useState(false);const [pronto,setPronto]=useState(false);const [feito,setFeito]=useState(false);
+ useEffect(()=>{let ativo=true;const {data:{subscription}}=sb.auth.onAuthStateChange((event,session)=>{if(ativo&&event==='PASSWORD_RECOVERY'&&session)setPronto(true);});sb.auth.getSession().then(({data})=>{if(ativo&&recoveryVerified&&data?.session)setPronto(true);});return()=>{ativo=false;subscription.unsubscribe();};},[]);
+ const concluir=async(e)=>{e.preventDefault();setErro('');if(!pronto||!recoveryVerified){setErro('Link inválido ou expirado. Solicite outro link.');return;}if(senha.length<8||senha!==confirmacao){setErro('Use pelo menos 8 caracteres e confirme a mesma senha.');return;}setOcupado(true);try{const {error}=await sb.auth.updateUser({password:senha});if(error)throw error;await sb.auth.signOut({scope:'global'});setFeito(true);}catch{setErro('Não foi possível redefinir a senha. Solicite um novo link.');}finally{setOcupado(false);}};
+ return <main className="mobile-container p-4"><form className="card space-y-3" onSubmit={concluir}><h1 className="font-bold text-xl">{feito?'Senha atualizada':'Definir nova senha'}</h1>{feito?<p>Entre novamente usando sua nova senha.</p>:<><p className="text-sm text-gray-600">{pronto?'Escolha sua nova senha.':'Verificando o link. Se não liberar, solicite outro.'}</p><input type="password" autoComplete="new-password" className="input-field" placeholder="Nova senha" value={senha} onChange={e=>setSenha(e.target.value)} required minLength={8}/><input type="password" autoComplete="new-password" className="input-field" placeholder="Confirmar senha" value={confirmacao} onChange={e=>setConfirmacao(e.target.value)} required minLength={8}/>{erro&&<p role="alert" className="text-sm text-red-600">{erro}</p>}<button type="submit" disabled={!pronto||ocupado} className="btn-primary w-full py-3 rounded-xl">Salvar nova senha</button></>}<a href="/" className="block text-center text-sm underline">Voltar ao início</a></form></main>;
 };
 
 const PinScreen = ({ user, onUnlock, onUsarSenha }) => {
@@ -3174,7 +3193,7 @@ const App = () => {
     const atualizarAoVoltar = () => { if (document.visibilityState === 'visible') carregarDados(); };
     document.addEventListener('visibilitychange', atualizarAoVoltar);
     window.addEventListener('focus', atualizarAoVoltar);
-    if (adminAppMode) return; // O ADM independente sempre começa solicitando login.
+    if (adminAppMode || recoveryLink) return; // Não abrir sessão normal durante a recuperação.
     localStorage.removeItem('rgpet_sessao');
     (async()=>{try{
       const {data}=await sb.auth.getSession();
@@ -3200,6 +3219,7 @@ const App = () => {
 
   const handleUsarSenha = () => { localStorage.removeItem('rgpet_sessao'); setNeedPin(false); setUser(null); setPinUser(null); setView('login'); };
 
+  if (recoveryLink) return <RecoveryScreen />;
   if (new URLSearchParams(window.location.search).get('perdidos') === '1') return <MuralPublicoPerdidos />;
   if (publicId) return <PublicPetView publicId={publicId} />;
   if (adminAppMode) {
