@@ -1689,7 +1689,9 @@ const PreviewScreen = ({ onBack }) => {
     onRefresh();
     if (settings.payment_mode === 'auto') {
       try {
-        const resp = await fetch('https://rgpet.vercel.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titulo: 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)', valor: valor, petId: pet.id, tipo: 'combo1', orderId: orderId, userEmail: user.email }) });
+        const {data:authPagamento}=await sb.auth.getSession();
+        if(!authPagamento?.session?.access_token) throw new Error('Entre novamente na sua conta para pagar.');
+        const resp = await fetch('https://rgpet.vercel.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+authPagamento.session.access_token }, body: JSON.stringify({ titulo: 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)', valor: valor, petId: pet.id, tipo: 'combo1', orderId: orderId, userEmail: user.email }) });
         const data = await resp.json();
         if (data.init_point) { window.location.href = data.init_point; }
         else { alert('Erro ao gerar pagamento: ' + (data.error || 'desconhecido')); setProcessando(false); }
@@ -1790,7 +1792,9 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
     onRefresh();
     if (settings.payment_mode === 'auto') {
       try {
-        const resp = await fetch('https://rgpet.vercel.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titulo: tipo === 'combo1' ? 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)' : 'PetfiQ — QR Code de Emergência', valor: valor, petId: pet.id, tipo: tipo, orderId: orderId, userEmail: user.email }) });
+        const {data:authPagamento}=await sb.auth.getSession();
+        if(!authPagamento?.session?.access_token) throw new Error('Entre novamente na sua conta para pagar.');
+        const resp = await fetch('https://rgpet.vercel.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+authPagamento.session.access_token }, body: JSON.stringify({ titulo: tipo === 'combo1' ? 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)' : 'PetfiQ — QR Code de Emergência', valor: valor, petId: pet.id, tipo: tipo, orderId: orderId, userEmail: user.email }) });
         const data = await resp.json();
         if (data.init_point) { window.location.href = data.init_point; }
         else { alert('Erro ao gerar pagamento: ' + (data.error || 'desconhecido')); setProcessando(false); }
