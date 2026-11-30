@@ -1225,10 +1225,14 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
 const Dashboard = ({ user, pets, orders, onOpenPet, onNewPet, onVerPet, onEditPet, carregando }) => {
   const petsDoUsuario = pets.filter(p => p.tutor_id === user.id);
   const [qrReads,setQrReads]=useState({});
-  useEffect(()=>{let active=true;let seq=0;setQrReads({});const refresh=async()=>{const current=++seq;try{const {data,error}=await sb.rpc('rgpet_my_recent_qr_reads');if(!active||current!==seq||error)return;const next={};for(const row of data||[]){const t=Date.parse(row.last_read);if(Number.isFinite(t)&&Date.now()-t<12*3600000)next[String(row.pet_id)]=row.last_read;}setQrReads(next);}catch(_){}};
+  const [qrDismissed,setQrDismissed]=useState({});
+  const qrDismissKey=id=>'rgpet.qr.dismissed.'+user.id+'.'+id;
+  const dismissQr=(id,value)=>{setQrDismissed(prev=>({...prev,[qrDismissKey(id)]:value}));try{localStorage.setItem(qrDismissKey(id),value);}catch(_){}};
+  const isQrDismissed=(id,value)=>{if(qrDismissed[qrDismissKey(id)]===value)return true;try{return localStorage.getItem(qrDismissKey(id))===value;}catch(_){return false;}};
+  useEffect(()=>{let active=true;let seq=0;setQrReads({});const refresh=async()=>{const current=++seq;try{const {data,error}=await sb.rpc('rgpet_my_recent_qr_reads');if(!active||current!==seq||error)return;const next={};for(const row of data||[]){const t=Date.parse(row.last_read);if(Number.isFinite(t))next[String(row.pet_id)]=row.last_read;}setQrReads(next);}catch(_){}};
     const onVisible=()=>{if(document.visibilityState==='visible')refresh();};refresh();const timer=setInterval(onVisible,30000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',onVisible);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',onVisible);};
   },[user.id]);
-  const qrReadLabel=value=>{const date=new Date(value);const local={timeZone:'America/Sao_Paulo'};const day=new Intl.DateTimeFormat('pt-BR',{...local,day:'2-digit',month:'2-digit'});const full=new Intl.DateTimeFormat('pt-BR',{...local,day:'2-digit',month:'2-digit',year:'numeric'});const time=new Intl.DateTimeFormat('pt-BR',{...local,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});return (full.format(date)===full.format(new Date())?'Hoje':day.format(date))+' às '+time.format(date);};
+  const qrReadLabel=value=>{const date=new Date(value);const local={timeZone:'America/Sao_Paulo'};const day=new Intl.DateTimeFormat('pt-BR',{...local,day:'2-digit',month:'2-digit'});const full=new Intl.DateTimeFormat('pt-BR',{...local,day:'2-digit',month:'2-digit',year:'numeric'});const time=new Intl.DateTimeFormat('pt-BR',{...local,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});return (full.format(date)===full.format(new Date())?'Hoje':full.format(date))+' às '+time.format(date);};
   const temCombo1 = (petId) => orders.some(o => String(o.pet_id)===String(petId) && o.tipo==='combo1' && o.status==='pago');
   const temCombo2 = (petId) => orders.some(o => String(o.pet_id)===String(petId) && o.tipo==='combo2' && o.status==='pago');
   return (
@@ -1241,6 +1245,10 @@ const Dashboard = ({ user, pets, orders, onOpenPet, onNewPet, onVerPet, onEditPe
         {petsDoUsuario.length === 0 && <div className="card text-center text-gray-500 text-sm">Nenhum pet cadastrado ainda.</div>}
         {petsDoUsuario.map(pet => {
           const c1 = temCombo1(pet.id), c2 = temCombo2(pet.id);
+          const lastRead=qrReads[String(pet.id)];
+          const readTime=Date.parse(lastRead);
+          const foundTime=pet.is_lost?NaN:Date.parse(pet.reencontrado_em);
+          const showQrAlert=!!lastRead && Date.now()-readTime<12*3600000 && !(Number.isFinite(foundTime)&&readTime<=foundTime) && !isQrDismissed(pet.id,lastRead);
           return (
             <div key={pet.id} className="card">
               <div className="flex items-center gap-3 cursor-pointer" onClick={()=>onOpenPet(pet)}>
@@ -1260,7 +1268,7 @@ const Dashboard = ({ user, pets, orders, onOpenPet, onNewPet, onVerPet, onEditPe
                   </div>
                 </div>
               </div>
-              {qrReads[String(pet.id)] && Date.now()-Date.parse(qrReads[String(pet.id)])<12*3600000 && <div role="status" className="mt-3 rounded-xl p-3" style={{background:'#fee2e2',border:'1px solid #f2aaaa',color:'#991b1b'}}><div className="font-bold text-sm">🔔 QR Code acessado</div><div className="text-xs mt-1">{qrReadLabel(qrReads[String(pet.id)])}</div></div>}
+              {lastRead && (showQrAlert ? <div className="mt-3 rounded-xl p-3 flex items-center gap-2" style={{background:'#fee2e2',border:'1px solid #f2aaaa',color:'#991b1b'}}><div role="status" className="flex-1"><div className="font-bold text-sm">🔔 QR Code acessado</div><div className="text-xs mt-1">{qrReadLabel(lastRead)}</div></div><button type="button" aria-label="Dispensar alerta visual de leitura" title="Dispensar alerta visual de leitura" className="p-2 rounded-lg" style={{border:'1px solid #f2aaaa',background:'transparent'}} onClick={()=>dismissQr(pet.id,lastRead)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3l18 18M10 21a2 2 0 0 0 4 0M18 13V8a6 6 0 0 0-9-5M6 6a6 6 0 0 0 0 2c0 7-3 7-3 9h14"/></svg></button></div> : <div className="mt-3 text-xs text-gray-500">Última leitura do QR Code: {qrReadLabel(lastRead)}</div>)}
               <div className="flex gap-2 mt-3">
                 <button onClick={(e)=>{e.stopPropagation();onEditPet(pet);}} className="flex-1 py-2 rounded-xl font-semibold text-sm" style={{backgroundColor:'#fffefb', color:'#1a3c2e', border:'1px solid #e8dfc8'}}>✏️ Editar</button>
                 {c1 ? (
