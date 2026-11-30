@@ -1100,7 +1100,7 @@ const PushDeviceControls = () => {
   const [status,setStatus] = useState('');
   const [busy,setBusy] = useState(false);
   const [active,setActive] = useState(false);
-  useEffect(()=>{let alive=true;(async()=>{try{if(!rgpetPushSupported())return;const reg=await navigator.serviceWorker.getRegistration('/');const sub=await reg?.pushManager.getSubscription();if(!sub)return;const {data,error}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();if(alive&&!error)setActive(Boolean(data)&&Notification.permission==='granted');}catch(_){}})();return()=>{alive=false;};},[]);
+  useEffect(()=>{let alive=true;const check=async()=>{try{if(!rgpetPushSupported())return;const reg=await navigator.serviceWorker.getRegistration('/');const sub=await reg?.pushManager.getSubscription();if(!alive)return;if(!sub){setActive(false);return;}const {data,error}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();if(alive&&!error){setActive(Boolean(data)&&Notification.permission==='granted');if(!data&&Notification.permission==='granted')setStatus('Registro do celular indisponível. Toque em Ativar para renovar.');}}catch(_){}};const visible=()=>{if(document.visibilityState==='visible')check();};check();window.addEventListener('focus',check);document.addEventListener('visibilitychange',visible);return()=>{alive=false;window.removeEventListener('focus',check);document.removeEventListener('visibilitychange',visible);};},[]);
   const enable=async()=>{
     setBusy(true);setStatus('');
     try {
@@ -1116,14 +1116,19 @@ const PushDeviceControls = () => {
       const {data:{user},error:authError}=await sb.auth.getUser();
       if(authError||!user||user.app_metadata?.petfiq_admin===true)throw new Error('Entre com sua conta de tutor.');
       let sub=await reg.pushManager.getSubscription();
+      if(sub){
+        const {data:stored,error:lookupError}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();
+        if(lookupError)throw new Error('Não foi possível conferir o registro do aparelho.');
+        if(!stored){await sub.unsubscribe();sub=null;}
+      }
       if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
       const json=sub.toJSON();
       const {error}=await sb.from('rgpet_push_devices').upsert({endpoint:sub.endpoint,user_id:user.id,p256dh:json.keys.p256dh,auth_key:json.keys.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
-      if(error){await sub.unsubscribe();throw new Error('Não foi possível registrar este aparelho. Tente novamente.');}
+      if(error){throw new Error('Não foi possível registrar este aparelho. Tente novamente.');}
       setActive(true);setStatus('Aparelho registrado. Salve também suas preferências de alertas.');
     } catch(e){setStatus(e.message||'Não foi possível ativar.');}finally{setBusy(false);}
   };
-  const test=async()=>{setBusy(true);setStatus('');try{const reg=await rgpetPushRegistration();const sub=await reg.pushManager.getSubscription();const {data:{session}}=await sb.auth.getSession();if(!sub||!session)throw new Error('Ative as notificações neste celular primeiro.');const res=await fetch('/api/push-test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({endpoint:sub.endpoint})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Falha ao enviar teste.');setStatus('Aviso aceito pelo serviço de entrega. Confira as notificações do celular.');}catch(e){setStatus(e.message||'Falha ao enviar teste.');}finally{setBusy(false);}};
+  const test=async()=>{setBusy(true);setStatus('');try{const reg=await rgpetPushRegistration();const sub=await reg.pushManager.getSubscription();const {data:{session}}=await sb.auth.getSession();if(!sub||!session)throw new Error('Ative as notificações neste celular primeiro.');const res=await fetch('/api/push-test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({endpoint:sub.endpoint})});const data=await res.json();if(!res.ok){if(res.status===404||res.status===410)setActive(false);throw new Error(data.error||'Falha ao enviar teste.');}setStatus('Aviso aceito pelo serviço de entrega. Confira as notificações do celular.');}catch(e){setStatus(e.message||'Falha ao enviar teste.');}finally{setBusy(false);}};
   const disable=async()=>{setBusy(true);setStatus('');try{await rgpetPushDisable();setActive(false);setStatus('Notificações desativadas neste celular.');}catch(e){setStatus('Não foi possível desativar. Tente novamente.');}finally{setBusy(false);}};
   return <div className="space-y-2"><button type="button" disabled={busy||active} onClick={enable} className="btn-primary w-full py-2 rounded-xl text-sm font-semibold">{active?'✓ Celular registrado':'🔔 Ativar notificações neste celular'}</button>{active&&<button type="button" disabled={busy} onClick={test} className="w-full py-2 rounded-xl text-sm border font-semibold">Enviar notificação de teste</button>}<button type="button" disabled={busy} onClick={disable} className="w-full py-2 rounded-xl text-sm border">Desativar notificações neste celular</button>{status&&<p role="status" className="text-xs text-gray-600">{status}</p>}</div>;
 };
