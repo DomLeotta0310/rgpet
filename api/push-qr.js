@@ -23,7 +23,7 @@ async function sendPush(sub,payload){
  const encrypted=Buffer.concat([cipher.update(Buffer.concat([Buffer.from(JSON.stringify(payload)),Buffer.from([2])])),cipher.final(),cipher.getAuthTag()]);
  const rs=Buffer.alloc(4);rs.writeUInt32BE(4096);
  const body=Buffer.concat([salt,rs,Buffer.from([server.length]),server,encrypted]);
- return fetch(url,{method:'POST',redirect:'error',headers:{Authorization:'vapid t='+jwt+', k='+enc(pub),'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'60',Urgency:'normal'},body,signal:AbortSignal.timeout(8000)});
+ return fetch(url,{method:'POST',redirect:'error',headers:{Authorization:'vapid t='+jwt+', k='+enc(pub),'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'3600',Urgency:'normal'},body,signal:AbortSignal.timeout(8000)});
 }
 module.exports=async function(req,res){
  res.setHeader('Cache-Control','no-store');
@@ -35,12 +35,16 @@ module.exports=async function(req,res){
  try{
  const headers={apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'};
  const claim=await fetch(base+'/rest/v1/rpc/rgpet_claim_qr_push',{method:'POST',headers,body:JSON.stringify({p_code:code}),signal:AbortSignal.timeout(5000)});
- if(!claim.ok)return res.status(502).end();
+ if(!claim.ok){console.warn('rgpet_push_qr_claim_failed',claim.status);return res.status(502).end();}
  const data=await claim.json();
  if(data?.devices?.length){
- const payload={title:'RG Pet — Identificação acessada',body:'Alguém acessou a identificação de '+String(data.name||'seu pet').slice(0,100)+'.',url:'/',tag:'rgpet-qr-'+code};
- await Promise.allSettled(data.devices.map(async sub=>{const result=await sendPush(sub,payload);if(result.status===404||result.status===410){const q=new URLSearchParams({endpoint:'eq.'+sub.endpoint});await fetch(base+'/rest/v1/rgpet_push_devices?'+q,{method:'DELETE',headers,signal:AbortSignal.timeout(5000)});}}));
+ const payload={title:'RG Pet — Identificação acessada',body:'Alguém acessou a identificação de '+String(data.name||'seu pet').trim().slice(0,100)+'.',url:'/',tag:'rgpet-qr-'+code};
+ const results=await Promise.allSettled(data.devices.map(async sub=>{const result=await sendPush(sub,payload);return {status:result.status,ok:result.ok};}));
+ console.info('rgpet_push_qr_delivery',JSON.stringify(results.map(r=>r.status==='fulfilled'?r.value:{error:'transport_failure'})));
+ // Preserve registration on delivery failure until the device can renew it explicitly.
+ // Never treat an attempted delivery as confirmation of receipt.
  }
+ if(!data?.devices?.length)console.info('rgpet_push_qr_no_claim');
  return res.status(204).end();
  }catch(_){return res.status(502).end();}
 };
