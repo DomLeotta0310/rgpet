@@ -3286,7 +3286,7 @@ const App = () => {
     }
   };
 
-  const handleLogout = async () => { if(!adminAppMode){try{await rgpetPushDisable();}catch(_){alert('Não foi possível desvincular as notificações. Desative-as no perfil antes de sair.');return;}} await sb.auth.signOut({scope:'local'}); setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
+  const handleLogout = async () => { if(!adminAppMode){if(!window.confirm('Ao sair da sua conta, você deixará de receber notificações neste celular. Para continuar recebendo alertas, basta fechar o aplicativo.\n\nDeseja realmente sair da conta?'))return;try{await rgpetPushDisable();}catch(_){alert('Não foi possível desvincular as notificações. Desative-as no perfil antes de sair.');return;}} await sb.auth.signOut({scope:'local'}); setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
   
   const handleUnlockPin = async () => { setNeedPin(false); setPinUser(null); setView('login'); };
 
