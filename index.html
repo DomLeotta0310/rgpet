@@ -1087,14 +1087,51 @@ const rgpetPushRegistration = async () => {
   const reg = await navigator.serviceWorker.register('/sw.js');
   return reg.active ? reg : await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Aplicativo ainda não está pronto. Abra novamente.')),10000))]);
 };
+const rgpetPushConsentKey = uid => 'rgpet_push_consent_v1_'+uid;
+let rgpetPushQueue=Promise.resolve();
+const rgpetPushSerial=fn=>{const task=rgpetPushQueue.then(fn,fn);rgpetPushQueue=task.catch(()=>{});return task;};
+const rgpetPushSync = (uid, explicit=false) => rgpetPushSerial(async()=>{
+  if(!uid || !rgpetPushSupported() || Notification.permission!=='granted')return false;
+  const consentKey=rgpetPushConsentKey(uid);
+  if(!explicit && localStorage.getItem(consentKey)!=='yes')return false;
+  const {data:{user},error:authError}=await sb.auth.getUser();
+  if(authError||!user||user.id!==uid||user.app_metadata?.petfiq_admin===true)return false;
+  const reg=await rgpetPushRegistration();
+  let sub=await reg.pushManager.getSubscription();
+  if(sub){
+    const {data:stored,error}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();
+    if(error)throw error;
+    if(stored){localStorage.setItem(consentKey,'yes');return true;}
+    await sub.unsubscribe();sub=null;
+  }
+  const res=await fetch('/api/push-key',{cache:'no-store'});
+  if(!res.ok)throw new Error('Serviço de notificações indisponível.');
+  const {publicKey}=await res.json();
+  if(typeof publicKey!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(publicKey))throw new Error('Chave indisponível.');
+  const raw=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+  sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+  const json=sub.toJSON();
+  const {data:{user:current}}=await sb.auth.getUser();
+  if(!current||current.id!==uid||(!explicit&&localStorage.getItem(consentKey)!=='yes'))return false;
+  const {error}=await sb.from('rgpet_push_devices').upsert({endpoint:sub.endpoint,user_id:uid,p256dh:json.keys.p256dh,auth_key:json.keys.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
+  if(error)throw error;
+  localStorage.setItem(consentKey,'yes');
+  return true;
+});
 const rgpetPushDisable = async () => {
-  if(!rgpetPushSupported()) return;
-  const reg = await navigator.serviceWorker.getRegistration('/');
-  const sub = await reg?.pushManager.getSubscription();
-  if(!sub) return;
-  const {error} = await sb.from('rgpet_push_devices').delete().eq('endpoint',sub.endpoint);
-  if(error) throw error;
-  await sub.unsubscribe();
+  const {data:{session}}=await sb.auth.getSession();
+  const uid=session?.user?.id;
+  if(uid)localStorage.removeItem(rgpetPushConsentKey(uid));
+  return rgpetPushSerial(async()=>{
+    if(uid)localStorage.removeItem(rgpetPushConsentKey(uid));
+    if(!rgpetPushSupported())return;
+    const reg=await navigator.serviceWorker.getRegistration('/');
+    const sub=await reg?.pushManager.getSubscription();
+    if(!sub)return;
+    const {error}=await sb.from('rgpet_push_devices').delete().eq('endpoint',sub.endpoint);
+    if(error)throw error;
+    await sub.unsubscribe();
+  });
 };
 const PushDeviceControls = () => {
   const [status,setStatus] = useState('');
@@ -1107,24 +1144,9 @@ const PushDeviceControls = () => {
       if(!rgpetPushSupported())throw new Error('Notificações não disponíveis neste navegador.');
       const permission=await Notification.requestPermission();
       if(permission!=='granted')throw new Error('Permissão não concedida. Confira as configurações do aparelho.');
-      const res=await fetch('/api/push-key',{cache:'no-store'});
-      if(!res.ok)throw new Error('O serviço de envio ainda não está disponível.');
-      const {publicKey}=await res.json();
-      if(typeof publicKey!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(publicKey))throw new Error('Chave de notificações indisponível.');
-      const raw=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
-      const reg=await rgpetPushRegistration();
       const {data:{user},error:authError}=await sb.auth.getUser();
       if(authError||!user||user.app_metadata?.petfiq_admin===true)throw new Error('Entre com sua conta de tutor.');
-      let sub=await reg.pushManager.getSubscription();
-      if(sub){
-        const {data:stored,error:lookupError}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();
-        if(lookupError)throw new Error('Não foi possível conferir o registro do aparelho.');
-        if(!stored){await sub.unsubscribe();sub=null;}
-      }
-      if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
-      const json=sub.toJSON();
-      const {error}=await sb.from('rgpet_push_devices').upsert({endpoint:sub.endpoint,user_id:user.id,p256dh:json.keys.p256dh,auth_key:json.keys.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
-      if(error){throw new Error('Não foi possível registrar este aparelho. Tente novamente.');}
+      if(!await rgpetPushSync(user.id,true))throw new Error('Não foi possível registrar este aparelho.');
       setActive(true);setStatus('Aparelho registrado. Salve também suas preferências de alertas.');
     } catch(e){setStatus(e.message||'Não foi possível ativar.');}finally{setBusy(false);}
   };
@@ -3207,6 +3229,14 @@ const AdmDevicePin = ({user, changing, onUnlock, onExit}) => {
 const App = () => {
   const adminAppMode = (window.location.hostname === 'petfiq-adm.vercel.app' || window.location.hostname.startsWith('petfiq-adm-') || window.location.pathname === '/adm' || window.location.pathname.startsWith('/adm/') || new URLSearchParams(window.location.search).get('adm_app') === '1');
   const [user, setUser] = useState(null);
+  useEffect(()=>{
+    const uid=user?.auth_user_id;
+    if(adminAppMode||!uid||recoveryLink||new URLSearchParams(location.search).has('pet'))return;
+    const sync=()=>{if(document.visibilityState==='visible')rgpetPushSync(uid).catch(()=>{});};
+    sync();window.addEventListener('focus',sync);document.addEventListener('visibilitychange',sync);
+    const timer=setInterval(sync,60000);
+    return()=>{clearInterval(timer);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',sync);};
+  },[user?.auth_user_id,adminAppMode]);
   const [admUnlocked, setAdmUnlocked] = useState(false);
   const [admChanging, setAdmChanging] = useState(false);
   useEffect(() => {
