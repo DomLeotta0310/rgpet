@@ -1080,7 +1080,17 @@ const Navbar = ({ user, currentView, onNavigate, onLogout, isAdmin }) => (
   </nav>
 );
 
-const tutorCompleto = u => Boolean(u && String(u.nome||'').trim() && String(u.whatsapp||u.telefone||'').replace(/\D/g,'').length >= 10 && String(u.bairro||'').trim() && String(u.cidade||'').trim() && /^[a-z]{2}$/i.test(String(u.uf||'').trim()));
+const rgpetValidContact = value => {
+  if(!/^[+\d\s().-]+$/.test(String(value||'').trim()))return false;
+  let digits=String(value||'').replace(/\D/g,'');
+  if((digits.length===12||digits.length===13)&&digits.startsWith('55'))digits=digits.slice(2);
+  return /^[1-9][0-9](?:[2-5][0-9]{7}|9[0-9]{8})$/.test(digits);
+};
+const tutorMissing = u => {
+  if(!u)return ['nome','contato','bairro','cidade','uf'];
+  return [!String(u.nome||'').trim()&&'nome',!(rgpetValidContact(u.telefone)||rgpetValidContact(u.whatsapp))&&'contato',!String(u.bairro||'').trim()&&'bairro',!String(u.cidade||'').trim()&&'cidade',!/^[a-z]{2}$/i.test(String(u.uf||'').trim())&&'uf'].filter(Boolean);
+};
+const tutorCompleto = u => Boolean(u && !tutorMissing(u).length);
 const rgpetSendRegional = async petId => {
   try {
     const {data:{session}}=await sb.auth.getSession();
@@ -1171,13 +1181,34 @@ const PushDeviceControls = () => {
 const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, onConcluir }) => {
   const [form, setForm] = useState({...user, notificar_leitura_qr: user.notificar_leitura_qr === true, notificar_pets_perdidos_regiao: user.notificar_pets_perdidos_regiao === true});
   const [salvo, setSalvo] = useState(false);
+  const [salvandoTutor,setSalvandoTutor]=useState(false);
+  const tutorSaveLock=React.useRef(false);
+  const [camposInvalidos,setCamposInvalidos]=useState([]);
+  const [erroTutor,setErroTutor]=useState('');
+  const campoObrigatorio=(key)=> <span style={{color:'#b91c1c'}} aria-hidden="true"> *</span>;
+  const campoProps=key=>({id:'tutor-campo-'+key,'aria-invalid':camposInvalidos.includes(key==='telefone'||key==='whatsapp'?'contato':key),style:camposInvalidos.includes(key==='telefone'||key==='whatsapp'?'contato':key)?{borderColor:'#b91c1c',boxShadow:'0 0 0 1px #b91c1c'}:undefined});
   const [pin, setPin] = useState(user.pin || '');
   const [pinSalvo, setPinSalvo] = useState(false);
   const salvar = async () => {
-    if (primeiroCadastro && !tutorCompleto(form)) { alert('Preencha nome, telefone ou WhatsApp, bairro, cidade e UF antes de cadastrar o pet.'); return; }
-    const { error } = await sb.from('tutores').update({ nome: form.nome, cpf: form.cpf, telefone: form.telefone, whatsapp: form.whatsapp, endereco: form.endereco, bairro: (form.bairro||'').trim(), cidade: form.cidade, uf: (form.uf||'').trim().toUpperCase(), cep: form.cep, notificar_leitura_qr: form.notificar_leitura_qr === true, notificar_pets_perdidos_regiao: form.notificar_pets_perdidos_regiao === true }).eq('id', user.id);
-    if (error) { alert('Erro ao salvar: ' + error.message); return; }
-    onUpdate(form); setSalvo(true); setTimeout(()=>setSalvo(false), 2000); if(primeiroCadastro && onConcluir) onConcluir();
+    if(tutorSaveLock.current)return;
+    setErroTutor('');
+    const missing=tutorMissing(form);
+    setCamposInvalidos(missing);
+    if(missing.length){
+      const labels={nome:'nome completo',contato:'telefone ou WhatsApp válido com DDD',bairro:'bairro',cidade:'cidade',uf:'UF com duas letras'};
+      setErroTutor('Confira: '+missing.map(k=>labels[k]).join(', ')+'.');
+      const first=missing[0]==='contato'?'telefone':missing[0];
+      requestAnimationFrame(()=>{const field=document.getElementById('tutor-campo-'+first);field?.scrollIntoView({block:'center',behavior:'smooth'});field?.focus({preventScroll:true});});
+      return;
+    }
+    tutorSaveLock.current=true;setSalvandoTutor(true);setSalvo(false);
+    try{
+      const dados={nome:String(form.nome||'').trim(),cpf:form.cpf,telefone:String(form.telefone||'').trim(),whatsapp:String(form.whatsapp||'').trim(),endereco:form.endereco,bairro:String(form.bairro||'').trim(),cidade:String(form.cidade||'').trim(),uf:String(form.uf||'').trim().toUpperCase(),cep:form.cep,notificar_leitura_qr:form.notificar_leitura_qr===true,notificar_pets_perdidos_regiao:form.notificar_pets_perdidos_regiao===true};
+      const {data,error}=await sb.from('tutores').update(dados).eq('id',user.id).eq('auth_user_id',user.auth_user_id).select('id,nome,email,cpf,telefone,whatsapp,endereco,bairro,cidade,uf,cep,notificar_leitura_qr,notificar_pets_perdidos_regiao,auth_user_id').single();
+      if(error||!data||!tutorCompleto(data)){setErroTutor('Não foi possível confirmar o salvamento dos dados. Confira sua conexão e tente novamente.');return;}
+      onUpdate(data);setSalvo(true);setTimeout(()=>setSalvo(false),2000);if(primeiroCadastro&&onConcluir)onConcluir();
+    }catch(_){setErroTutor('Não foi possível salvar agora. Confira sua conexão e tente novamente.');}
+    finally{tutorSaveLock.current=false;setSalvandoTutor(false);}
   };
   const salvarPin = async () => {
     if (pin && pin.length !== 4) { alert('O PIN precisa ter 4 dígitos'); return; }
@@ -1190,17 +1221,17 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
       <h1 className="text-xl font-bold mb-1">{primeiroCadastro ? "1 de 2 — Cadastro do tutor" : "Meus dados de tutor"}</h1>
       <p className="text-xs text-gray-500 mb-4">Esses dados aparecem no RG de todos os seus pets.</p>
       <div className="card space-y-3">
-        <div><div className="label">Nome completo</div><input className="input-field" value={form.nome||''} onChange={e=>setForm({...form,nome:e.target.value})} /></div>
+        <div><div className="label">Nome completo{campoObrigatorio("nome")}</div><input {...campoProps("nome")} className="input-field" autoComplete="name" value={form.nome||''} onChange={e=>setForm({...form,nome:e.target.value})} /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><div className="label">CPF</div><input className="input-field" value={form.cpf||''} onChange={e=>setForm({...form,cpf:e.target.value})} /></div>
-          <div><div className="label">Telefone</div><input className="input-field" value={form.telefone||''} onChange={e=>setForm({...form,telefone:e.target.value})} /></div>
+          <div><div className="label">Telefone{campoObrigatorio("contato")}</div><input {...campoProps("telefone")} type="tel" inputMode="tel" autoComplete="tel" className="input-field" value={form.telefone||''} onChange={e=>setForm({...form,telefone:e.target.value})} /></div>
         </div>
-        <div><div className="label">WhatsApp</div><input className="input-field" value={form.whatsapp||''} onChange={e=>setForm({...form,whatsapp:e.target.value})} /></div>
-        <div><div className="label">Endereço</div><input className="input-field" value={form.endereco||''} onChange={e=>setForm({...form,endereco:e.target.value})} /></div>
-        <div><div className="label">Bairro</div><input className="input-field" value={form.bairro||''} onChange={e=>setForm({...form,bairro:e.target.value})} placeholder="Ex.: Jardim Umuarama" /><p className="text-xs text-gray-500 mt-1">Usado para identificar alertas de pets desaparecidos perto de você. Não é a localização onde um pet foi perdido.</p></div>
+        <div><div className="label">WhatsApp{campoObrigatorio("contato")}</div><input {...campoProps("whatsapp")} type="tel" inputMode="tel" className="input-field" value={form.whatsapp||''} onChange={e=>setForm({...form,whatsapp:e.target.value})} /></div>
+        <p className="text-xs text-gray-600">* Informe pelo menos um contato válido com DDD. Aceitamos espaços, parênteses, traços e código +55.</p><div><div className="label">Endereço</div><input className="input-field" value={form.endereco||''} onChange={e=>setForm({...form,endereco:e.target.value})} /></div>
+        <div><div className="label">Bairro{campoObrigatorio("bairro")}</div><input {...campoProps("bairro")} className="input-field" value={form.bairro||''} onChange={e=>setForm({...form,bairro:e.target.value})} placeholder="Ex.: Jardim Umuarama" /><p className="text-xs text-gray-500 mt-1">Usado para identificar alertas de pets desaparecidos perto de você. Não é a localização onde um pet foi perdido.</p></div>
         <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2"><div className="label">Cidade</div><input className="input-field" value={form.cidade||''} onChange={e=>setForm({...form,cidade:e.target.value})} /></div>
-          <div><div className="label">UF</div><input className="input-field" value={form.uf||''} onChange={e=>setForm({...form,uf:e.target.value})} /></div>
+          <div className="col-span-2"><div className="label">Cidade{campoObrigatorio("cidade")}</div><input {...campoProps("cidade")} className="input-field" value={form.cidade||''} onChange={e=>setForm({...form,cidade:e.target.value})} /></div>
+          <div><div className="label">UF{campoObrigatorio("uf")}</div><input {...campoProps("uf")} maxLength={2} className="input-field" value={form.uf||''} onChange={e=>setForm({...form,uf:e.target.value})} /></div>
         </div>
         <div><div className="label">CEP</div><input className="input-field" value={form.cep||''} onChange={e=>setForm({...form,cep:e.target.value})} /></div>
         <div><div className="label">E-mail da conta</div><input className="input-field bg-gray-50" value={form.email||''} disabled /></div>
@@ -1216,7 +1247,7 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
           </label>
           <p className="text-xs text-gray-600">Os alertas regionais usarão o bairro, a cidade e o estado cadastrados acima. Salve suas preferências e autorize cada celular.</p>{!primeiroCadastro && <PushDeviceControls />}
         </div>
-        <button onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{primeiroCadastro ? 'Salvar e cadastrar pet →' : salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
+        <p className="text-xs text-gray-600">* Campos obrigatórios (telefone ou WhatsApp).</p>{erroTutor&&<p role="alert" className="text-sm text-red-700 font-semibold">{erroTutor}</p>}<button type="button" disabled={salvandoTutor} onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{salvandoTutor?"Salvando...":primeiroCadastro ? 'Salvar e cadastrar pet →' : salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
         <div className="border-t pt-3" style={{display:"none"}}>
           <div className="label">PIN de acesso rápido (4 dígitos)</div>
           <div className="flex gap-2">
