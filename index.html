@@ -1081,6 +1081,52 @@ const Navbar = ({ user, currentView, onNavigate, onLogout, isAdmin }) => (
 );
 
 const tutorCompleto = u => Boolean(u && String(u.nome||'').trim() && String(u.whatsapp||u.telefone||'').replace(/\D/g,'').length >= 10 && String(u.bairro||'').trim() && String(u.cidade||'').trim() && /^[a-z]{2}$/i.test(String(u.uf||'').trim()));
+const rgpetPushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const rgpetPushRegistration = async () => {
+  if (!rgpetPushSupported()) throw new Error('Este navegador não oferece notificações. Abra o RG Pet instalado em um aparelho compatível.');
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  return reg.active ? reg : await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Aplicativo ainda não está pronto. Abra novamente.')),10000))]);
+};
+const rgpetPushDisable = async () => {
+  if(!rgpetPushSupported()) return;
+  const reg = await navigator.serviceWorker.getRegistration('/');
+  const sub = await reg?.pushManager.getSubscription();
+  if(!sub) return;
+  const {error} = await sb.from('rgpet_push_devices').delete().eq('endpoint',sub.endpoint);
+  if(error) throw error;
+  await sub.unsubscribe();
+};
+const PushDeviceControls = () => {
+  const [status,setStatus] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [active,setActive] = useState(false);
+  useEffect(()=>{let alive=true;(async()=>{try{if(!rgpetPushSupported())return;const reg=await navigator.serviceWorker.getRegistration('/');const sub=await reg?.pushManager.getSubscription();if(!sub)return;const {data,error}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();if(alive&&!error)setActive(Boolean(data)&&Notification.permission==='granted');}catch(_){}})();return()=>{alive=false;};},[]);
+  const enable=async()=>{
+    setBusy(true);setStatus('');
+    try {
+      if(!rgpetPushSupported())throw new Error('Notificações não disponíveis neste navegador.');
+      const permission=await Notification.requestPermission();
+      if(permission!=='granted')throw new Error('Permissão não concedida. Confira as configurações do aparelho.');
+      const res=await fetch('/api/push-key',{cache:'no-store'});
+      if(!res.ok)throw new Error('O serviço de envio ainda não está disponível.');
+      const {publicKey}=await res.json();
+      if(typeof publicKey!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(publicKey))throw new Error('Chave de notificações indisponível.');
+      const raw=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      const reg=await rgpetPushRegistration();
+      const {data:{user},error:authError}=await sb.auth.getUser();
+      if(authError||!user||user.app_metadata?.petfiq_admin===true)throw new Error('Entre com sua conta de tutor.');
+      let sub=await reg.pushManager.getSubscription();
+      if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+      const json=sub.toJSON();
+      const {error}=await sb.from('rgpet_push_devices').upsert({endpoint:sub.endpoint,user_id:user.id,p256dh:json.keys.p256dh,auth_key:json.keys.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
+      if(error){await sub.unsubscribe();throw new Error('Não foi possível registrar este aparelho. Tente novamente.');}
+      setActive(true);setStatus('Aparelho registrado. Salve também suas preferências de alertas.');
+    } catch(e){setStatus(e.message||'Não foi possível ativar.');}finally{setBusy(false);}
+  };
+  const disable=async()=>{setBusy(true);setStatus('');try{await rgpetPushDisable();setActive(false);setStatus('Notificações desativadas neste celular.');}catch(e){setStatus('Não foi possível desativar. Tente novamente.');}finally{setBusy(false);}};
+  return <div className="space-y-2"><button type="button" disabled={busy||active} onClick={enable} className="btn-primary w-full py-2 rounded-xl text-sm font-semibold">{active?'✓ Celular registrado':'🔔 Ativar notificações neste celular'}</button><button type="button" disabled={busy} onClick={disable} className="w-full py-2 rounded-xl text-sm border">Desativar notificações neste celular</button>{status&&<p role="status" className="text-xs text-gray-600">{status}</p>}</div>;
+};
+
 const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, onConcluir }) => {
   const [form, setForm] = useState({...user, notificar_leitura_qr: user.notificar_leitura_qr === true, notificar_pets_perdidos_regiao: user.notificar_pets_perdidos_regiao === true});
   const [salvo, setSalvo] = useState(false);
@@ -1127,7 +1173,7 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
             <input type="checkbox" className="mt-1" checked={form.notificar_pets_perdidos_regiao===true} onChange={e=>setForm({...form,notificar_pets_perdidos_regiao:e.target.checked})}/>
             <span>Receber alertas de pets desaparecidos na minha região.</span>
           </label>
-          <p className="text-xs text-gray-600">Os alertas regionais usarão o bairro, a cidade e o estado cadastrados acima. Salvar estas preferências não ativa ainda os avisos no celular; o serviço de notificações será configurado em outra etapa.</p>
+          <p className="text-xs text-gray-600">Os alertas regionais usarão o bairro, a cidade e o estado cadastrados acima. Salve suas preferências e autorize cada celular.</p>{!primeiroCadastro && <PushDeviceControls />}
         </div>
         <button onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{primeiroCadastro ? 'Salvar e cadastrar pet →' : salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
         <div className="border-t pt-3" style={{display:"none"}}>
@@ -3227,7 +3273,7 @@ const App = () => {
     }
   };
 
-  const handleLogout = () => { sb.auth.signOut({scope:'local'}); setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
+  const handleLogout = async () => { if(!adminAppMode){try{await rgpetPushDisable();}catch(_){alert('Não foi possível desvincular as notificações. Desative-as no perfil antes de sair.');return;}} await sb.auth.signOut({scope:'local'}); setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
   
   const handleUnlockPin = async () => { setNeedPin(false); setPinUser(null); setView('login'); };
 
