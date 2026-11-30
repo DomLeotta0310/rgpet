@@ -47,7 +47,7 @@ module.exports=async function(req,res){
  const devices=data.devices||[];
  if(devices.length>100){await finish('failed',0,devices.length);return res.status(503).json({error:'Limite de lote excedido'});}
  const location=[data.bairro,data.cidade,data.uf].filter(Boolean).join(', ').slice(0,100);
- const payload={title:'🚨 Pet desaparecido na sua região!',body:String(data.name||'Um pet').slice(0,60)+(data.breed?', '+String(data.breed).slice(0,45):'')+' desapareceu em '+location+'. Compartilhe e ajude uma família a reencontrar seu melhor amigo. 🐾',url:'/?pet='+encodeURIComponent(data.public_id),tag:'rgpet-regional-'+petId};
+ const payload={title:'🚨 Pet desaparecido na sua região!',body:String(data.name||'Um pet').slice(0,60)+(data.breed?', '+String(data.breed).slice(0,45):'')+' desapareceu em '+location+'. Compartilhe e ajude uma família a reencontrar seu melhor amigo. 🐾',url:'/?perdidos=1',tag:'rgpet-regional-'+petId};
  const results=await Promise.allSettled(devices.map(async sub=>(await sendPush(sub,payload)).ok));
  const accepted=results.filter(r=>r.status==='fulfilled'&&r.value).length,failed=devices.length-accepted;
  const saved=await finish(failed?'failed':'sent',accepted,failed);
