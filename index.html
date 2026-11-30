@@ -1102,7 +1102,12 @@ const rgpetPushSync = (uid, explicit=false) => rgpetPushSerial(async()=>{
     const {data:stored,error}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();
     if(error)throw error;
     if(stored){localStorage.setItem(consentKey,'yes');return true;}
-    await sub.unsubscribe();sub=null;
+    // A browser subscription is durable: restore its existing endpoint first.
+    // Only replace it on explicit renewal after the delivery service reports expiration.
+    const json=sub.toJSON();
+    const {error:restoreError}=await sb.from('rgpet_push_devices').upsert({endpoint:sub.endpoint,user_id:uid,p256dh:json.keys.p256dh,auth_key:json.keys.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
+    if(restoreError)throw new Error('Não foi possível recuperar o registro deste aparelho.');
+    localStorage.setItem(consentKey,'yes');return true;
   }
   const res=await fetch('/api/push-key',{cache:'no-store'});
   if(!res.ok)throw new Error('Serviço de notificações indisponível.');
@@ -1150,7 +1155,7 @@ const PushDeviceControls = () => {
       setActive(true);setStatus('Aparelho registrado. Salve também suas preferências de alertas.');
     } catch(e){setStatus(e.message||'Não foi possível ativar.');}finally{setBusy(false);}
   };
-  const test=async()=>{setBusy(true);setStatus('');try{const reg=await rgpetPushRegistration();const sub=await reg.pushManager.getSubscription();const {data:{session}}=await sb.auth.getSession();if(!sub||!session)throw new Error('Ative as notificações neste celular primeiro.');const res=await fetch('/api/push-test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({endpoint:sub.endpoint})});const data=await res.json();if(!res.ok){if(res.status===404||res.status===410)setActive(false);throw new Error(data.error||'Falha ao enviar teste.');}setStatus('Aviso aceito pelo serviço de entrega. Confira as notificações do celular.');}catch(e){setStatus(e.message||'Falha ao enviar teste.');}finally{setBusy(false);}};
+  const test=async()=>{setBusy(true);setStatus('');try{const reg=await rgpetPushRegistration();const sub=await reg.pushManager.getSubscription();const {data:{session}}=await sb.auth.getSession();if(!sub||!session)throw new Error('Ative as notificações neste celular primeiro.');const res=await fetch('/api/push-test',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({endpoint:sub.endpoint})});const data=await res.json();if(!res.ok){if(res.status===410){await rgpetPushDisable();setActive(false);}else if(res.status===404){setActive(false);}throw new Error(data.error||'Falha ao enviar teste.');}setStatus('Aviso aceito pelo serviço de entrega. Confira as notificações do celular.');}catch(e){setStatus(e.message||'Falha ao enviar teste.');}finally{setBusy(false);}};
   const disable=async()=>{setBusy(true);setStatus('');try{await rgpetPushDisable();setActive(false);setStatus('Notificações desativadas neste celular.');}catch(e){setStatus('Não foi possível desativar. Tente novamente.');}finally{setBusy(false);}};
   return <div className="space-y-2"><button type="button" disabled={busy||active} onClick={enable} className="btn-primary w-full py-2 rounded-xl text-sm font-semibold">{active?'✓ Celular registrado':'🔔 Ativar notificações neste celular'}</button>{active&&<button type="button" disabled={busy} onClick={test} className="w-full py-2 rounded-xl text-sm border font-semibold">Enviar notificação de teste</button>}<button type="button" disabled={busy} onClick={disable} className="w-full py-2 rounded-xl text-sm border">Desativar notificações neste celular</button>{status&&<p role="status" className="text-xs text-gray-600">{status}</p>}</div>;
 };
