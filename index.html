@@ -1192,6 +1192,11 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
 
 const Dashboard = ({ user, pets, orders, onOpenPet, onNewPet, onVerPet, onEditPet, carregando }) => {
   const petsDoUsuario = pets.filter(p => p.tutor_id === user.id);
+  const [qrReads,setQrReads]=useState({});
+  useEffect(()=>{let active=true;let seq=0;setQrReads({});const refresh=async()=>{const current=++seq;try{const {data,error}=await sb.rpc('rgpet_my_recent_qr_reads');if(!active||current!==seq||error)return;const next={};for(const row of data||[]){const t=Date.parse(row.last_read);if(Number.isFinite(t)&&Date.now()-t<12*3600000)next[String(row.pet_id)]=row.last_read;}setQrReads(next);}catch(_){}};
+    const onVisible=()=>{if(document.visibilityState==='visible')refresh();};refresh();const timer=setInterval(onVisible,30000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',onVisible);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',onVisible);};
+  },[user.id]);
+  const qrReadLabel=value=>{const date=new Date(value);const local={timeZone:'America/Sao_Paulo'};const day=new Intl.DateTimeFormat('pt-BR',{...local,day:'2-digit',month:'2-digit'});const full=new Intl.DateTimeFormat('pt-BR',{...local,day:'2-digit',month:'2-digit',year:'numeric'});const time=new Intl.DateTimeFormat('pt-BR',{...local,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});return (full.format(date)===full.format(new Date())?'Hoje':day.format(date))+' às '+time.format(date);};
   const temCombo1 = (petId) => orders.some(o => String(o.pet_id)===String(petId) && o.tipo==='combo1' && o.status==='pago');
   const temCombo2 = (petId) => orders.some(o => String(o.pet_id)===String(petId) && o.tipo==='combo2' && o.status==='pago');
   return (
@@ -1223,6 +1228,7 @@ const Dashboard = ({ user, pets, orders, onOpenPet, onNewPet, onVerPet, onEditPe
                   </div>
                 </div>
               </div>
+              {qrReads[String(pet.id)] && Date.now()-Date.parse(qrReads[String(pet.id)])<12*3600000 && <div role="status" className="mt-3 rounded-xl p-3" style={{background:'#fee2e2',border:'1px solid #f2aaaa',color:'#991b1b'}}><div className="font-bold text-sm">🔔 QR Code acessado</div><div className="text-xs mt-1">{qrReadLabel(qrReads[String(pet.id)])}</div></div>}
               <div className="flex gap-2 mt-3">
                 <button onClick={(e)=>{e.stopPropagation();onEditPet(pet);}} className="flex-1 py-2 rounded-xl font-semibold text-sm" style={{backgroundColor:'#fffefb', color:'#1a3c2e', border:'1px solid #e8dfc8'}}>✏️ Editar</button>
                 {c1 ? (
