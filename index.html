@@ -1081,6 +1081,14 @@ const Navbar = ({ user, currentView, onNavigate, onLogout, isAdmin }) => (
 );
 
 const tutorCompleto = u => Boolean(u && String(u.nome||'').trim() && String(u.whatsapp||u.telefone||'').replace(/\D/g,'').length >= 10 && String(u.bairro||'').trim() && String(u.cidade||'').trim() && /^[a-z]{2}$/i.test(String(u.uf||'').trim()));
+const rgpetSendRegional = async petId => {
+  try {
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session)return;
+    const response=await fetch('/api/push-regional',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({petId:String(petId)}),keepalive:true});
+    if(!response.ok)console.warn('Alerta regional pendente de revisão',response.status);
+  }catch(_){console.warn('Alerta regional pendente de revisão');}
+};
 const rgpetPushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const rgpetPushRegistration = async () => {
   if (!rgpetPushSupported()) throw new Error('Este navegador não oferece notificações. Abra o RG Pet instalado em um aparelho compatível.');
@@ -1575,6 +1583,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
       const {error} = await sb.from('pets').update(alteracao).eq('id',initialPet.id).eq('tutor_id',user.id);
       setAlterandoStatus(false);
       if (error) {alert('Não foi possível atualizar o status: '+error.message);return;}
+      if(perdido)void rgpetSendRegional(initialPet.id);
     }
     setLocalDesaparecimento(local);
     setStatusPerdido(perdido);
@@ -1605,6 +1614,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
       const pet = { id: Date.now(), tutor_id: user.id, public_id: finalPublicId, registro_id: registroId, data_registro: new Date().toISOString(), nome: form.nome, especie: form.especie, raca: form.raca, porte: form.porte, sexo: form.sexo, castrado: form.castrado, peso: form.peso, cor_pelagem: form.cor_pelagem, idade: form.idade, data_nascimento: form.data_nascimento, local_nascimento: form.local_nascimento, pai: form.pai, mae: form.mae, foto: form.foto, tem_microchip: form.tem_microchip, microchip: form.microchip, saude: form.saude, emergencia: form.emergencia, vaccinations: vacinas, is_lost: statusPerdido, ...(statusPerdido ? {perdido_em:new Date().toISOString(), bairro_desaparecimento:localDesaparecimento.bairro,cidade_desaparecimento:localDesaparecimento.cidade,uf_desaparecimento:localDesaparecimento.uf} : {}) };
       const { data, error } = await sb.from('pets').insert([pet]).select().single();
       if (error) { alert('Erro: ' + error.message); setSalvando(false); return; }
+      if(statusPerdido)void rgpetSendRegional(data.id);
       onSaved(data);
     }
   };
@@ -1954,6 +1964,7 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
       bairro_desaparecimento:bairro.trim(), cidade_desaparecimento:cidade.trim(), uf_desaparecimento:uf.trim().toUpperCase()
     }).eq('id',pet.id);
     if(error) { alert('Não foi possível marcar como perdido: '+error.message); return; }
+    void rgpetSendRegional(pet.id);
     onRefresh();
   };
   const marcarEmCasa = async () => { if (!pet.is_lost) return; const {error} = await sb.from('pets').update({ is_lost: false, reencontrado_em: new Date().toISOString() }).eq('id', pet.id); if(error) {alert('Não foi possível confirmar o reencontro: '+error.message);return;} onRefresh(); };
@@ -2596,11 +2607,20 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
   const atualizarStatusPetADM = async (pet, perdido) => {
     if (pet.is_lost === perdido) return;
     const agora = new Date().toISOString();
+    let local={};
+    if(perdido){
+      const bairro=window.prompt('Bairro do desaparecimento (sem endereço residencial):',pet.bairro_desaparecimento||'');if(bairro===null)return;
+      const cidade=window.prompt('Cidade do desaparecimento:',pet.cidade_desaparecimento||'');if(cidade===null)return;
+      const uf=window.prompt('UF do desaparecimento:',pet.uf_desaparecimento||'');if(uf===null)return;
+      if(!bairro.trim()||!cidade.trim()||!/^[A-Za-z]{2}$/.test(uf.trim())){alert('Informe bairro, cidade e UF.');return;}
+      local={bairro_desaparecimento:bairro.trim(),cidade_desaparecimento:cidade.trim(),uf_desaparecimento:uf.trim().toUpperCase()};
+    }
     const atualizacao = perdido
-      ? { is_lost:true, perdido_em:agora, reencontrado_em:null }
+      ? { is_lost:true, perdido_em:agora, reencontrado_em:null,...local }
       : { is_lost:false, reencontrado_em:agora };
     const {error} = await sb.from('pets').update(atualizacao).eq('id',pet.id);
     if (error) { alert('Não foi possível atualizar o status: '+error.message); return; }
+    if(perdido)void rgpetSendRegional(pet.id);
     onRefresh();
   };
 
