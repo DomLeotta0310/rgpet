@@ -2573,7 +2573,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
     setNovoProduto({nome:'',tipo:'qr_fisico',preco:'',observacao:''});
   };
   const [tutores, setTutores] = useState([]);
-  const [filtroCadastro,setFiltroCadastro]=useState('incompleto');
+  const [filtroCadastro,setFiltroCadastro]=useState('todos');
   const [buscaCadastro,setBuscaCadastro]=useState('');
   const [historicoAtendimento,setHistoricoAtendimento]=useState([]);
   const [erroCadastroADM,setErroCadastroADM]=useState('');
