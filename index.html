@@ -3497,16 +3497,38 @@ const App = () => {
   const [msgPagamento, setMsgPagamento] = useState(null);
   const [codigoInicial, setCodigoInicial] = useState(null);
 
+  const cargaSeq=React.useRef(0);
+  const pedidosSeq=React.useRef(0);
+  const sessaoGeracao=React.useRef(0);
   const carregarDados = async () => {
-    const { data: petsData } = await sb.from('pets').select('*').order('id', { ascending: false });
-    const { data: ordersData } = await sb.from('pedidos').select('*').order('id', { ascending: false });
-    const { data: couponsData } = await sb.from('cupons').select('*');
-    const { data: configData } = await sb.from('configuracoes').select('*').eq('id', 1).maybeSingle();
-    if (petsData) setPets(petsData);
-    if (ordersData) setOrders(ordersData);
-    if (couponsData) setCoupons(couponsData);
-    if (configData) setSettings(configData);
-    setCarregando(false);
+    const seq=++cargaSeq.current, ps=++pedidosSeq.current, geracao=sessaoGeracao.current;
+    try{
+      const {data:auth,error:authErro}=await sb.auth.getSession();
+      if(authErro)throw authErro;
+      if(!auth?.session || geracao!==sessaoGeracao.current || seq!==cargaSeq.current)return;
+      const [p,o,c,f]=await Promise.all([
+        sb.from('pets').select('*').order('id',{ascending:false}),
+        sb.from('pedidos').select('*').order('id',{ascending:false}),
+        sb.from('cupons').select('*'),
+        sb.from('configuracoes').select('*').eq('id',1).maybeSingle()
+      ]);
+      if(geracao!==sessaoGeracao.current||seq!==cargaSeq.current)return;
+      if(!p.error&&p.data)setPets(p.data);
+      if(ps===pedidosSeq.current&&!o.error&&o.data)setOrders(o.data);
+      if(!c.error&&c.data)setCoupons(c.data);
+      if(!f.error&&f.data)setSettings(f.data);
+      if(p.error||o.error||c.error||f.error)console.warn('RG Pet: atualização parcial dos dados.');
+    }catch(e){console.warn('RG Pet: atualização indisponível.');}
+    finally{if(seq===cargaSeq.current&&geracao===sessaoGeracao.current)setCarregando(false);}
+  };
+  const atualizarSomentePedidos=async()=>{
+    const ps=++pedidosSeq.current,geracao=sessaoGeracao.current;
+    try{
+      const {data:auth,error}=await sb.auth.getSession();
+      if(error||!auth?.session||geracao!==sessaoGeracao.current||ps!==pedidosSeq.current)return;
+      const {data,error:erro}=await sb.from('pedidos').select('*').order('id',{ascending:false});
+      if(!erro&&data&&ps===pedidosSeq.current&&geracao===sessaoGeracao.current)setOrders(data);
+    }catch(e){console.warn('RG Pet: consulta de pagamento indisponível.');}
   };
 
   useEffect(() => {
@@ -3523,13 +3545,16 @@ const App = () => {
     if (pagamento === 'sucesso') { setMsgPagamento({ tipo: 'sucesso', texto: 'Retorno do pagamento recebido. Aguarde a confirmação do Mercado Pago para liberar os documentos.' }); setTimeout(() => setMsgPagamento(null), 8000); }
     else if (pagamento === 'falha' || pagamento === 'pendente') { setMsgPagamento({ tipo: 'aviso', texto: 'Você voltou do Mercado Pago. Confira a situação dos seus pedidos antes de tentar pagar novamente.' }); setTimeout(() => setMsgPagamento(null), 8000); }
     
-    carregarDados();
-    const atualizarAoVoltar = () => { if (document.visibilityState === 'visible') carregarDados(); };
+    let ultimaAtualizacao=0;
+    const atualizarAoVoltar = () => {
+      if(document.visibilityState!=='visible'||Date.now()-ultimaAtualizacao<1500)return;
+      ultimaAtualizacao=Date.now();carregarDados();
+    };
     document.addEventListener('visibilitychange', atualizarAoVoltar);
     window.addEventListener('focus', atualizarAoVoltar);
     let intervalo=null;let limite=null;
     if(pagamento&&!adminAppMode&&!recoveryLink){
-      intervalo=setInterval(atualizarAoVoltar,5000);limite=setTimeout(()=>clearInterval(intervalo),60000);
+      intervalo=setInterval(()=>{if(document.visibilityState==='visible')void atualizarSomentePedidos();},5000);limite=setTimeout(()=>clearInterval(intervalo),60000);
     }
     const limparRetorno=()=>{document.removeEventListener('visibilitychange',atualizarAoVoltar);window.removeEventListener('focus',atualizarAoVoltar);if(intervalo)clearInterval(intervalo);if(limite)clearTimeout(limite);};
     if (adminAppMode || recoveryLink) return limparRetorno; // Não abrir sessão normal durante a recuperação.
@@ -3545,6 +3570,7 @@ const App = () => {
   }, []);
 
   const handleLogin = (u) => {
+    sessaoGeracao.current++;setCarregando(true);
     setUser(u);
     if (adminAppMode) { carregarDados(); localStorage.removeItem('petfiq_adm_device_pin_'+u.id+'_tries'); setAdmUnlocked(false); setAdmChanging(false); setView('admin'); return; } 
     carregarDados(); 
@@ -3555,7 +3581,7 @@ const App = () => {
     }
   };
 
-  const handleLogout = async () => { if(!adminAppMode){if(!window.confirm('Ao sair da sua conta, você deixará de receber notificações neste celular. Para continuar recebendo alertas, basta fechar o aplicativo.\n\nDeseja realmente sair da conta?'))return;try{await rgpetPushDisable();}catch(_){alert('Não foi possível desvincular as notificações. Desative-as no perfil antes de sair.');return;}} await sb.auth.signOut({scope:'local'}); setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
+  const handleLogout = async () => { if(!adminAppMode){if(!window.confirm('Ao sair da sua conta, você deixará de receber notificações neste celular. Para continuar recebendo alertas, basta fechar o aplicativo.\n\nDeseja realmente sair da conta?'))return;try{await rgpetPushDisable();}catch(_){alert('Não foi possível desvincular as notificações. Desative-as no perfil antes de sair.');return;}} sessaoGeracao.current++;await sb.auth.signOut({scope:'local'});sessaoGeracao.current++;setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
   
   const handleUnlockPin = async () => { setNeedPin(false); setPinUser(null); setView('login'); };
 
