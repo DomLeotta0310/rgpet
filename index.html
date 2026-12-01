@@ -2824,6 +2824,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
   };
 
   const excluirPedidoAdmin = async pedido => {
+    if(pedido.status==='pago'){alert('Pedidos pagos são protegidos para preservar o histórico financeiro e os documentos liberados.');return;}
     if (!window.confirm('Excluir apenas o pedido ' + pedido.id + '? Esta ação não pode ser desfeita.')) return;
     const { data, error } = await sb.from('pedidos').delete().eq('id', pedido.id).select('id');
     if (error || !data || data.length !== 1) { alert('Não foi possível excluir: ' + (error?.message || 'Verifique as permissões.')); return; }
@@ -3093,7 +3094,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
                       </div>
                     </div>
                     <div className="flex gap-2 mt-2">
-                      <button onClick={()=>excluirPedidoAdmin(o)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{border:'1px solid #dc2626',color:'#b91c1c'}}>Excluir</button>
+                      <button disabled={o.status==='pago'} title={o.status==='pago'?'Histórico financeiro protegido':'Excluir pedido individual'} onClick={()=>excluirPedidoAdmin(o)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={o.status==='pago'?{border:'1px solid #d1d5db',color:'#6b7280',cursor:'not-allowed'}:{border:'1px solid #dc2626',color:'#b91c1c'}}>{o.status==='pago'?'Protegido':'Excluir'}</button>
                       {o.status === 'pendente' && (
                         <button onClick={()=>aprovarPedido(o.id)} className="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold flex-1">✓ Liberar pedido</button>
                       )}
