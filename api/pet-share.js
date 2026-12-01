@@ -24,7 +24,7 @@ export default async function handler(req,res) {
   const origin = 'https://rgpet.vercel.app';
   const shareUrl = origin+'/api/pet-share?pet='+encodeURIComponent(petId);
   const publicUrl = origin+'/?pet='+encodeURIComponent(petId);
-  const imageUrl = origin+'/api/pet-image?pet='+encodeURIComponent(petId);
+  const imageUrl = origin+'/api/pet-image?pet='+encodeURIComponent(petId)+'&v=2';
   const nome = String(registro.nome||'Pet').trim().slice(0,100);
   const title = (registro.is_lost ? 'PET DESAPARECIDO — ' : 'Identificação PetfiQ — ')+nome;
   const description = registro.is_lost
@@ -40,6 +40,7 @@ export default async function handler(req,res) {
     +'<meta property="og:description" content="'+esc(description)+'"/>'
     +'<meta property="og:url" content="'+esc(shareUrl)+'"/>'
     +'<meta property="og:image" content="'+esc(imageUrl)+'"/>'
+    +'<meta property="og:image:type" content="image/jpeg"/>'
     +'<meta property="og:image:secure_url" content="'+esc(imageUrl)+'"/>'
     +'<meta name="twitter:card" content="summary_large_image"/>'
     +'<meta name="twitter:title" content="'+esc(title)+'"/>'
