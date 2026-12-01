@@ -1682,7 +1682,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         </div>
 
         {!emEdicao && (
-          <details open={!!codigoInicial||undefined} className="border rounded-xl p-3"><summary className="text-sm font-semibold cursor-pointer">Já possui um pingente PetFiQ? (opcional)</summary><div className="mt-2">
+          <details open={!!codigoInicial||undefined} className="border rounded-xl p-3"><summary className="text-sm font-semibold cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>Já possui um pingente PetFiQ? (opcional)</summary><div className="mt-2">
             <div className="label" style={{color:'#cc0000'}}>🔗 Código do PetFiQ (Pingente)</div>
             <input className="input-field" placeholder="Ex: CL-A-01" value={form.codigo_pingente} onChange={e=>setForm({...form,codigo_pingente:e.target.value.toUpperCase()})} style={{borderColor: form.codigo_pingente ? '#cc0000' : '#e8dfc8'}} />
             <p className="text-[10px] text-gray-500 mt-1">Preencha se você comprou um QR Code avulso.</p>
@@ -1699,7 +1699,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
               <input type="file" accept="image/*" style={{display:'none'}} onChange={handleFoto} />
             </label>
           </div>
-          <details open={emEdicao||statusPerdido||undefined} className="mt-3 border rounded-xl p-3"><summary className="text-sm font-semibold cursor-pointer">Situação do pet — {statusPerdido?"Perdido":"Em casa / encontrado"}</summary><div className="mt-3">
+          <details open={emEdicao||statusPerdido||undefined} className="mt-3 border rounded-xl p-3"><summary className="text-sm font-semibold cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>Situação do pet — {statusPerdido?"Perdido":"Em casa / encontrado"}</summary><div className="mt-3">
             <div className="label">Situação do pet</div>
             <div className="grid grid-cols-2 gap-2" role="group" aria-label="Situação do pet">
               <button type="button" disabled={salvando||alterandoStatus||statusPerdido} onClick={()=>mudarStatusNoCadastro(true)}
@@ -1725,7 +1725,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
           <p className="text-xs text-gray-500 mt-1">Ao selecionar Sim, o certificado de adoção será gerado com os dados deste cadastro nos documentos liberados.</p>
         </div>
       </div>
-      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">📋 Características, nascimento e filiação (opcional)</summary><div className="space-y-3 mt-3">
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>📋 Características, nascimento e filiação (opcional)</summary><div className="space-y-3 mt-3">
         <div className="grid grid-cols-2 gap-3">
           <div><div className="label">Porte</div><input className="input-field" placeholder="Médio" value={form.porte} onChange={e=>setForm({...form,porte:e.target.value})} /></div>
           <div><div className="label">Sexo</div>
@@ -1755,7 +1755,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         {form.tem_microchip && <div><div className="label">Número do microchip</div><input className="input-field" value={form.microchip} onChange={e=>setForm({...form,microchip:e.target.value})} /></div>}
       </div></details>
 
-      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">💉 Carteira de Vacinação (opcional)</summary><div className="space-y-3 mt-3">
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>💉 Carteira de Vacinação (opcional)</summary><div className="space-y-3 mt-3">
         <p className="text-xs text-gray-500">Adicione as vacinas já aplicadas.</p>
         {vacinas.length > 0 && (
           <div className="space-y-2">
@@ -1783,7 +1783,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         </div>
       </div></details>
 
-      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">❤️ Saúde e comportamento (opcional)</summary><div className="space-y-3 mt-3">
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>❤️ Saúde e comportamento (opcional)</summary><div className="space-y-3 mt-3">
         <div><div className="label">Doenças ou condições</div><textarea className="input-field" rows="2" value={form.saude.doencas} onChange={e=>setForm({...form,saude:{...form.saude,doencas:e.target.value}})} /></div>
         <div><div className="label">Alergias</div><textarea className="input-field" rows="2" value={form.saude.alergias} onChange={e=>setForm({...form,saude:{...form.saude,alergias:e.target.value}})} /></div>
         <div><div className="label">Medicamentos contínuos</div><input className="input-field" value={form.saude.medicamentos} onChange={e=>setForm({...form,saude:{...form.saude,medicamentos:e.target.value}})} /></div>
@@ -1799,7 +1799,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         <div><div className="label">Observações gerais</div><textarea className="input-field" rows="2" value={form.saude.observacoes} onChange={e=>setForm({...form,saude:{...form.saude,observacoes:e.target.value}})} /></div>
       </div></details>
 
-      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">☎ Contato de emergência (opcional)</summary><div className="space-y-3 mt-3">
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>☎ Contato de emergência (opcional)</summary><div className="space-y-3 mt-3">
         <p className="text-xs text-gray-500">Pessoa de confiança para ser acionada caso você não atenda.</p>
         <div className="grid grid-cols-2 gap-3">
           <div><div className="label">Nome</div><input className="input-field" value={form.emergencia.nome} onChange={e=>setForm({...form,emergencia:{...form.emergencia,nome:e.target.value}})} /></div>
@@ -3387,6 +3387,8 @@ const App = () => {
     return () => {clearTimeout(timer);events.forEach(e=>window.removeEventListener(e,reset));};
   }, [adminAppMode,admUnlocked]);
   const [view, setView] = useState(adminAppMode ? 'login' : 'landing');
+  const [restaurandoSessao,setRestaurandoSessao]=useState(!adminAppMode&&!recoveryLink);
+  const [erroRestauracao,setErroRestauracao]=useState(false);
   const [pets, setPets] = useState([]);
   const [orders, setOrders] = useState([]);
   const [coupons, setCoupons] = useState([]);
@@ -3429,7 +3431,7 @@ const App = () => {
     }
     if (adminAppMode) setIsAdmin(true);
     if (pagamento === 'sucesso') { setMsgPagamento({ tipo: 'sucesso', texto: 'Retorno do pagamento recebido. Aguarde a confirmação do Mercado Pago para liberar os documentos.' }); setTimeout(() => setMsgPagamento(null), 8000); }
-    else if (pagamento === 'falha' || pagamento === 'pendente') { setMsgPagamento({ tipo: 'aviso', texto: 'O pagamento ainda não foi confirmado. Se você já pagou, aguarde alguns segundos.' }); setTimeout(() => setMsgPagamento(null), 8000); }
+    else if (pagamento === 'falha' || pagamento === 'pendente') { setMsgPagamento({ tipo: 'aviso', texto: 'Você voltou do Mercado Pago. Confira a situação dos seus pedidos antes de tentar pagar novamente.' }); setTimeout(() => setMsgPagamento(null), 8000); }
     
     carregarDados();
     const atualizarAoVoltar = () => { if (document.visibilityState === 'visible') carregarDados(); };
@@ -3438,10 +3440,12 @@ const App = () => {
     if (adminAppMode || recoveryLink) return; // Não abrir sessão normal durante a recuperação.
     localStorage.removeItem('rgpet_sessao');
     (async()=>{try{
-      const {data}=await sb.auth.getSession();
-      if(data?.session){const perfil=await perfilTutorSeguro();setUser(perfil);setView(codigoParam?'newPet':'dashboard');await carregarDados();}
-      else if(codigoParam){setView('login');setRegisterMode(true);}
-    }catch{await sb.auth.signOut({scope:'local'});setView('login');}})();
+      const {data,error}=await sb.auth.getSession();
+      if(error)throw error;
+      if(data?.session){const perfil=await perfilTutorSeguro();setUser(perfil);setView(codigoParam&&!pagamento?'newPet':'dashboard');await carregarDados();}
+      else if(codigoParam||pagamento){setView('login');setRegisterMode(!!codigoParam&&!pagamento);}
+    }catch{setErroRestauracao(true);}
+    finally{setRestaurandoSessao(false);}})();
   }, []);
 
   const handleLogin = (u) => {
@@ -3482,6 +3486,8 @@ const App = () => {
     </div>;
   }
   if (user && !adminAppMode && !tutorCompleto(user)) return <div className="min-h-screen" style={{backgroundColor:'#faf6ec'}}><div className="mobile-container px-4 pt-3"><button type="button" onClick={handleLogout} className="text-xs underline text-gray-600">Sair</button></div><TutorProfile user={user} primeiroCadastro={true} onUpdate={u=>setUser(prev=>({...prev,...u}))} onConcluir={()=>setView('newPet')} onGerarPrevia={()=>{}} /></div>;
+  if(!user&&restaurandoSessao)return <div className="min-h-screen flex items-center justify-center p-4"><div className="card text-center"><div className="spinner mx-auto mb-3"/><p>Carregando sua conta e seus pets...</p></div></div>;
+  if(!user&&erroRestauracao)return <div className="min-h-screen flex items-center justify-center p-4"><div className="card text-center space-y-3"><h2 className="font-bold">Não foi possível recuperar sua sessão agora</h2><p className="text-sm">Se você voltou do pagamento, seu pedido continua registrado. Não faça outro pagamento sem conferir.</p><button className="btn-primary w-full py-3 rounded-xl" onClick={()=>window.location.reload()}>Tentar novamente</button><button className="underline text-sm" onClick={()=>{setErroRestauracao(false);setView('login');}}>Entrar na minha conta</button></div></div>;
   if (needPin && !user && pinUser) return <PinScreen user={pinUser} onUnlock={handleUnlockPin} onUsarSenha={handleUsarSenha} />;
   if (!user) {
     if (view === 'landing') return <LandingPage onLoginClick={()=>{setRegisterMode(false);setView('login');}} onRegisterClick={()=>{setRegisterMode(true);setView('login');}} />;
