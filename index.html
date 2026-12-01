@@ -1580,9 +1580,14 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
   } : {
     nome:'', raca:'', porte:'', idade:'', data_nascimento:'', foto:'', sexo:'Macho', castrado:'Não', peso:'', cor_pelagem:'', local_nascimento:'', pai:'', mae:'', especie:'', microchip:'', tem_microchip:false,
     codigo_pingente: codigoInicial || '',
-    saude: { doencas:'', alergias:'', medicamentos:'', tipoSanguineo:'', comportamento:'Dócil', observacoes:'' },
+    saude: { doencas:'', alergias:'', medicamentos:'', tipoSanguineo:'Não sei', comportamento:'Não sei', observacoes:'' },
     emergencia: { nome:'', telefone:'', relacao:'' }
   });
+  const portesPet=['Pequeno','Médio','Grande','Muito grande (gigante)'];
+  const comportamentosPet=['Não sei','Dócil','Brincalhão','Calmo','Agitado','Medroso','Arisco','Agressivo com estranhos','Agressivo com pessoas','Agressivo com outros animais','Agressivo com pessoas e animais','Não se aproximar sem cuidado'];
+  const sanguePet=form.especie==='Cão'?['DEA 1 positivo','DEA 1 negativo','DEA 1.1 positivo','DEA 1.1 negativo','DEA 1.2 positivo','DEA 1.2 negativo',...['DEA 3','DEA 4','DEA 5','DEA 6','DEA 7','DEA 8','Dal'].flatMap(x=>[x+' positivo',x+' negativo'])]:form.especie==='Gato'?['A','B','AB']:[];
+  const sangueAtual=form.saude?.tipoSanguineo||'Não sei';
+  const sangueOutro=sangueAtual!=='Não sei'&&!sanguePet.includes(sangueAtual);
   const [vacinas, setVacinas] = useState(initialPet?.vaccinations || []);
   const [novaVacina, setNovaVacina] = useState({ nome:'', data:'' });
   const [salvando, setSalvando] = useState(false);
@@ -1676,7 +1681,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         <div><div className="label">Nome do pet <span style={{color:"#b91c1c"}}>*</span></div><input className="input-field" value={form.nome} onChange={e=>setForm({...form,nome:e.target.value})} /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><div className="label">Espécie <span style={{color:"#b91c1c"}}>*</span></div>
-            <select className="input-field" value={form.especie} onChange={e=>setForm({...form,especie:e.target.value})}><option value="">Selecione...</option><option value="Cão">Cão</option><option value="Gato">Gato</option></select>
+            <select className="input-field" value={form.especie} onChange={e=>{const especie=e.target.value;if(especie===form.especie)return;if(form.saude.tipoSanguineo&&form.saude.tipoSanguineo!=="Não sei"&&!window.confirm("Ao mudar a espécie, o tipo sanguíneo precisará ser informado novamente. Continuar?"))return;setForm({...form,especie,saude:{...form.saude,tipoSanguineo:"Não sei"}});}}><option value="">Selecione...</option><option value="Cão">Cão</option><option value="Gato">Gato</option></select>
           </div>
           <div><div className="label">Raça</div><input className="input-field" placeholder="Ex.: Shih Tzu" value={form.raca} onChange={e=>setForm({...form,raca:e.target.value})} /></div>
         </div>
@@ -1727,7 +1732,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
       </div>
       <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>📋 Características, nascimento e filiação (opcional)</summary><div className="space-y-3 mt-3">
         <div className="grid grid-cols-2 gap-3">
-          <div><div className="label">Porte</div><input className="input-field" placeholder="Médio" value={form.porte} onChange={e=>setForm({...form,porte:e.target.value})} /></div>
+          <div><div className="label">Porte</div><select className="input-field" value={form.porte} onChange={e=>setForm({...form,porte:e.target.value})}><option value="">Selecione</option>{form.porte&&!portesPet.includes(form.porte)&&<option value={form.porte}>{form.porte} (anterior)</option>}{portesPet.map(v=><option key={v}>{v}</option>)}</select></div>
           <div><div className="label">Sexo</div>
             <select className="input-field" value={form.sexo} onChange={e=>setForm({...form,sexo:e.target.value})}><option>Macho</option><option>Fêmea</option></select>
           </div>
@@ -1745,9 +1750,10 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         </div>
         <div><div className="label">Local de nascimento</div><input className="input-field" placeholder="Cidade / Estado" value={form.local_nascimento} onChange={e=>setForm({...form,local_nascimento:e.target.value})} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><div className="label">Pai (opcional)</div><input className="input-field" value={form.pai} onChange={e=>setForm({...form,pai:e.target.value})} /></div>
-          <div><div className="label">Mãe (opcional)</div><input className="input-field" value={form.mae} onChange={e=>setForm({...form,mae:e.target.value})} /></div>
+          <div><div className="label">Pai biológico (opcional)</div><input className="input-field" placeholder="Nome do animal" value={form.pai} onChange={e=>setForm({...form,pai:e.target.value})} /></div>
+          <div><div className="label">Mãe biológica (opcional)</div><input className="input-field" placeholder="Nome do animal" value={form.mae} onChange={e=>setForm({...form,mae:e.target.value})} /></div>
         </div>
+        <p className="text-xs text-gray-500">Informe os pais animais, não os tutores. Deixe em branco se não souber.</p>
         <div className="flex items-center gap-2">
           <input type="checkbox" id="chk-chip" checked={form.tem_microchip} onChange={e=>setForm({...form, tem_microchip:e.target.checked})} />
           <label htmlFor="chk-chip" className="text-sm">Este pet possui microchip</label>
@@ -1788,11 +1794,10 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         <div><div className="label">Alergias</div><textarea className="input-field" rows="2" value={form.saude.alergias} onChange={e=>setForm({...form,saude:{...form.saude,alergias:e.target.value}})} /></div>
         <div><div className="label">Medicamentos contínuos</div><input className="input-field" value={form.saude.medicamentos} onChange={e=>setForm({...form,saude:{...form.saude,medicamentos:e.target.value}})} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><div className="label">Tipo sanguíneo</div><input className="input-field" value={form.saude.tipoSanguineo} onChange={e=>setForm({...form,saude:{...form.saude,tipoSanguineo:e.target.value}})} /></div>
+          <div className="col-span-2"><div className="label">Tipo sanguíneo</div><select className="input-field" value={sangueOutro?'__outro':sangueAtual} onChange={e=>setForm({...form,saude:{...form.saude,tipoSanguineo:e.target.value==='__outro'?'Outro resultado':e.target.value}})}><option>Não sei</option>{sanguePet.map(v=><option key={v}>{v}</option>)}<option value="__outro">Outro resultado veterinário</option></select>{sangueOutro&&<input className="input-field mt-2" aria-label="Resultado veterinário" placeholder="Informe exatamente como consta no exame" value={sangueAtual==='Outro resultado'?'':sangueAtual} onChange={e=>setForm({...form,saude:{...form.saude,tipoSanguineo:e.target.value||'Outro resultado'}})}/>}<p className="text-xs text-gray-500 mt-1">Preencha somente se confirmado por exame veterinário. Cães podem apresentar vários antígenos: use Outro resultado para registrar a combinação. Não substitui testes de compatibilidade.</p></div>
           <div><div className="label">Comportamento</div>
             <select className="input-field" value={form.saude.comportamento} onChange={e=>setForm({...form,saude:{...form.saude,comportamento:e.target.value}})}>
-              <option>Dócil</option><option>Agitado</option><option>Medroso</option>
-              <option>Agressivo com estranhos</option><option>Não se aproximar sem cuidado</option>
+              <option value="">Não informado</option>{form.saude.comportamento&&!comportamentosPet.includes(form.saude.comportamento)&&<option>{form.saude.comportamento}</option>}{comportamentosPet.map(v=><option key={v}>{v}</option>)}
             </select>
           </div>
         </div>
