@@ -2176,7 +2176,7 @@ const compartilharPetfiQ = async (titulo, url, mensagem='') => {
 };
 const textoColetivoPerdidos = '🚨 Pets perdidos no PetfiQ 🐾\nVeja as fotos, conheça os animais desaparecidos e ajude a divulgar. ❤️';
 const urlCompartilharMural = 'https://rgpet.vercel.app/api/perdidos-share';
-const urlCompartilharPet = pet => 'https://rgpet.vercel.app/api/pet-share?pet='+encodeURIComponent(pet.public_id);
+const urlCompartilharPet = pet => 'https://rgpet.vercel.app/api/pet-share?pet='+encodeURIComponent(pet.public_id)+'&v=2';
 const textoIndividualPerdido = pet => {
   const local=[pet.bairro_desaparecimento,pet.cidade_desaparecimento,pet.uf_desaparecimento].filter(Boolean).join(', ');
   return '🚨 Ajude a encontrar '+pet.nome+'! 🐾'+(local?'\n📍 '+local:'')+'\nViu este pet? Abra a ficha e fale com o tutor. Compartilhe! ❤️';
