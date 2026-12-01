@@ -22,7 +22,7 @@ export default async function handler(req,res) {
   } catch (_) { return res.status(502).send('Consulta indisponível'); }
   if (!registro) return res.status(404).send('Pet não encontrado');
   const origin = 'https://rgpet.vercel.app';
-  const shareUrl = origin+'/api/pet-share?pet='+encodeURIComponent(petId);
+  const shareUrl = origin+'/api/pet-share?pet='+encodeURIComponent(petId)+'&v=2';
   const publicUrl = origin+'/?pet='+encodeURIComponent(petId);
   const imageUrl = origin+'/api/pet-image?pet='+encodeURIComponent(petId)+'&v=2';
   const nome = String(registro.nome||'Pet').trim().slice(0,100);
