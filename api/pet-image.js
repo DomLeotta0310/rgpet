@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 // Imagem pública do pet para prévias de compartilhamento (sem dados do tutor).
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).end();
@@ -22,9 +23,12 @@ export default async function handler(req, res) {
     if (!match || match[2].length > 5500000) return res.status(404).end();
     const data = Buffer.from(match[2], 'base64');
     if (!data.length || data.length > 4000000) return res.status(404).end();
-    res.setHeader('Content-Type', match[1]);
+    let output=await sharp(data,{limitInputPixels:40000000}).rotate().resize({width:1000,height:1000,fit:'inside',withoutEnlargement:true}).flatten({background:'#ffffff'}).jpeg({quality:80,mozjpeg:true}).toBuffer();
+    if(output.length>250000) output=await sharp(output).resize({width:720,height:720,fit:'inside',withoutEnlargement:true}).jpeg({quality:70,mozjpeg:true}).toBuffer();
+    res.setHeader('Content-Type','image/jpeg');
+    res.setHeader('Content-Length',String(output.length));
     res.setHeader('Cache-Control','public, max-age=300, s-maxage=600');
     res.setHeader('X-Content-Type-Options','nosniff');
-    return res.status(200).send(data);
+    return req.method==='HEAD'?res.status(200).end():res.status(200).send(output);
   } catch (_) { return res.status(500).end(); }
 }
