@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+// Preview v2: somente acesso público.
 // Imagem pública do pet para prévias de compartilhamento (sem dados do tutor).
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).end();
