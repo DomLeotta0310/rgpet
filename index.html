@@ -2694,7 +2694,19 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
     } catch(e){alert('Não foi possível alterar o modo de pagamento: '+e.message);}
     finally{setAlterandoModo(false);}
   };
-  const salvarPrecos = async () => { await sb.from('configuracoes').update({ price_combo1: parseFloat(precos.c1), price_combo2: parseFloat(precos.c2) }).eq('id', 1); alert('Preços atualizados!'); onRefresh(); };
+  const financeiroLock=React.useRef(false);
+  const salvarPrecos = async () => {
+    if(financeiroLock.current)return;
+    const validar=v=>/^\d+(?:[.,]\d{1,2})?$/.test(String(v).trim())&&Number(String(v).replace(',','.'))>0&&Number(String(v).replace(',','.'))<=1000000;
+    if(!validar(precos.c1)||!validar(precos.c2)){alert('Informe preços positivos, com até duas casas decimais.');return;}
+    const c1=Number(String(precos.c1).replace(',','.')),c2=Number(String(precos.c2).replace(',','.'));
+    financeiroLock.current=true;
+    try{
+      const {data,error}=await sb.from('configuracoes').update({price_combo1:c1,price_combo2:c2}).eq('id',1).select('price_combo1,price_combo2');
+      if(error||data?.length!==1||Number(data[0].price_combo1)!==c1||Number(data[0].price_combo2)!==c2)throw new Error(error?.message||'O banco não confirmou os preços.');
+      await onRefresh();alert('Preços atualizados e confirmados!');
+    }catch(e){alert('Não foi possível salvar os preços: '+e.message);}finally{financeiroLock.current=false;}
+  };
   const [liberandoPet,setLiberandoPet] = useState(null);
   const liberarDocumentosManual = async pet => {
     if(liberandoPet!==null) return;
@@ -2709,10 +2721,11 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
       const {data:atuais,error:consultaErro}=await sb.from('pedidos').select('id,status,metodo').eq('pet_id',pet.id).eq('tutor_id',pet.tutor_id).eq('tipo','combo1').order('id',{ascending:false});
       if(consultaErro)throw consultaErro;
       if(atuais?.some(p=>p.status==='pago')){alert('Os documentos já estão liberados.');await onRefresh();return;}
-      const pendente=atuais?.find(p=>p.status==='pendente');
+      if(atuais?.some(p=>p.status==='pendente'&&p.metodo==='automatico')){alert('Existe um pedido automático pendente. Confira o Mercado Pago antes de liberar manualmente, para evitar duplicidade ou perda de conciliação.');return;}
+      const pendente=atuais?.find(p=>p.status==='pendente'&&p.metodo==='manual');
       const campos={status:'pago',metodo:'manual',valor};
       const resultado=pendente
-        ? await sb.from('pedidos').update(campos).eq('id',pendente.id).eq('status','pendente').select('id,status')
+        ? await sb.from('pedidos').update(campos).eq('id',pendente.id).eq('status','pendente').eq('metodo','manual').select('id,status')
         : await sb.from('pedidos').insert([{id:Date.now(),pet_id:pet.id,tutor_id:pet.tutor_id,tipo:'combo1',valor_base:Number(settings.price_combo1),cupom:null,...campos}]).select('id,status');
       if(resultado.error)throw resultado.error;
       if(!resultado.data?.some(p=>p.status==='pago'))throw new Error('O banco não confirmou a liberação.');
@@ -2721,15 +2734,43 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
     finally{setLiberandoPet(null);}
   };
   const aprovarPedido = async (id) => {
-    const {data,error} = await sb.from('pedidos').update({status:'pago'}).eq('id',id).eq('status','pendente').select('id,status');
+    if(financeiroLock.current)return;
+    const pedido=orders.find(p=>String(p.id)===String(id));
+    if(!pedido||pedido.status!=='pendente')return;
+    if(pedido.metodo==='automatico'){alert('Pedido automático: aguarde a confirmação do Mercado Pago. Para recebimento externo ou cortesia, use a liberação manual dos documentos, quando aplicável.');return;}
+    if(!window.confirm('Confirma que recebeu o pagamento manual de R$ '+Number(pedido.valor).toFixed(2)+'?'))return;
+    financeiroLock.current=true;
+    try{
+    const {data,error} = await sb.from('pedidos').update({status:'pago'}).eq('id',id).eq('status','pendente').eq('metodo','manual').select('id,status');
     if(error || !data?.some(p=>String(p.id)===String(id)&&p.status==='pago')){
       alert('Não foi possível confirmar a aprovação. '+(error?.message||'Nenhum pedido pendente foi atualizado.'));
       await onRefresh();return;
     }
     await onRefresh();alert('Pedido aprovado e confirmado no banco de dados!');
+    }catch(e){alert('Não foi possível aprovar o pedido: '+e.message);}finally{financeiroLock.current=false;}
   };
-  const criarCupom = async () => { if (!novoCupom.code) return; await sb.from('cupons').insert([{ code: novoCupom.code, desconto: novoCupom.desconto, ativo: true }]); setNovoCupom({ code:'', desconto: 100 }); onRefresh(); };
-  const toggleCupom = async (code) => { const c = coupons.find(x => x.code === code); await sb.from('cupons').update({ ativo: !c.ativo }).eq('code', code); onRefresh(); };
+  const criarCupom = async () => {
+    if(financeiroLock.current)return;
+    const code=String(novoCupom.code||'').trim().toUpperCase(),desconto=Number(novoCupom.desconto);
+    if(!code||code.length>64||!Number.isInteger(desconto)||desconto<1||desconto>100){alert('Informe um código de até 64 caracteres e desconto inteiro de 1 a 100%.');return;}
+    if(coupons.some(c=>String(c.code).toUpperCase()===code)){alert('Este cupom já existe.');return;}
+    financeiroLock.current=true;
+    try{
+      const {data,error}=await sb.from('cupons').insert([{code,desconto,ativo:true}]).select('code,desconto,ativo');
+      if(error||data?.length!==1||data[0].code!==code)throw new Error(error?.message||'O banco não confirmou o cupom.');
+      setNovoCupom({code:'',desconto:100});await onRefresh();alert('Cupom criado.');
+    }catch(e){alert('Não foi possível criar o cupom: '+e.message);}finally{financeiroLock.current=false;}
+  };
+  const toggleCupom = async code => {
+    if(financeiroLock.current)return;
+    const c=coupons.find(x=>x.code===code);if(!c)return;
+    financeiroLock.current=true;
+    try{
+      const {data,error}=await sb.from('cupons').update({ativo:!c.ativo}).eq('code',code).eq('ativo',c.ativo).select('code,ativo');
+      if(error||data?.length!==1||data[0].ativo!==!c.ativo)throw new Error(error?.message||'O banco não confirmou a alteração.');
+      await onRefresh();
+    }catch(e){alert('Não foi possível alterar o cupom: '+e.message);}finally{financeiroLock.current=false;}
+  };
   const atualizarStatusPetADM = async (pet, perdido) => {
     if (pet.is_lost === perdido) return;
     const agora = new Date().toISOString();
