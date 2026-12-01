@@ -697,9 +697,19 @@ const buscarHistoriaRaca = (raca, especie) => {
   return 'As informações de raça deste pet foram fornecidas pelo tutor. Ainda não há uma descrição específica para a raça cadastrada nesta certidão.';
 };
 
+const formatarDataDocumento = (valor) => {
+  if(!valor)return 'Não informado';
+  const raw=String(valor);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(raw)){const d=new Date(raw+'T12:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==raw)return 'Data inválida';return raw.split('-').reverse().join('/');}
+  const d=new Date(raw);return Number.isFinite(d.getTime())?d.toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Data inválida';
+};
 const calcularStatusVacina = (dataAplicacao) => {
   if (!dataAplicacao) return { label: 'Sem data', pillBg: '#e5e7eb', pillText: '#374151' };
-  const meses = (new Date() - new Date(dataAplicacao)) / (1000 * 60 * 60 * 24 * 30.44);
+  const data=new Date(dataAplicacao+'T12:00:00');
+  const hoje=new Date();hoje.setHours(23,59,59,999);
+  if(!Number.isFinite(data.getTime()))return {label:'Data inválida',pillBg:'#e5e7eb',pillText:'#374151'};
+  if(data>hoje)return {label:'Data futura',pillBg:'#fef3c7',pillText:'#a16207'};
+  const meses = (hoje - data) / (1000 * 60 * 60 * 24 * 30.44);
   if (meses <= 8) return { label: 'Em dia', pillBg: '#dcfce7', pillText: '#15803d' };
   if (meses <= 12) return { label: 'Atenção', pillBg: '#fef3c7', pillText: '#a16207' };
   return { label: 'Vencida', pillBg: '#fee2e2', pillText: '#b91c1c' };
@@ -1315,7 +1325,7 @@ const Dashboard = ({ user, pets, orders, onOpenPet, onNewPet, onVerPet, onEditPe
                   <div className="text-xs text-gray-500 truncate">{pet.raca||'—'} • {pet.porte||'—'} {pet.sexo?'• '+pet.sexo:''}</div>
                   <div className="flex gap-1 mt-1 flex-wrap">
                     {c1 && <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">✓ Documentos liberados</span>}
-                    {!c1 && <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">⏳ Aguardando pagamento</span>}
+                    {!c1 && <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">{orders.some(o=>String(o.pet_id)===String(pet.id)&&o.tipo==='combo1'&&o.status==='pendente')?'⏳ Aguardando pagamento':'Documentos não adquiridos'}</span>}
                     {c2 && <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">QR ✓</span>}
                     {pet.is_lost && <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">⚠ PERDIDO</span>}
                     {!pet.is_lost && pet.reencontrado_em && <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">🏠 VOLTOU AO LAR</span>}
@@ -1537,7 +1547,7 @@ const CarteiraVacinas = ({pet,tutor}) => {
    </div>
    <SeloAdocao pet={pet}/>
    <table className="pf-vac-table"><thead><tr><th>Vacina</th><th>Aplicação</th><th>Reforço</th><th>Veterinário</th></tr></thead>
-   <tbody>{vacinas.length ? vacinas.map((v,i)=><tr key={v.id||i}><td>{v.nome||'—'}</td><td>{v.data ? new Date(v.data+'T12:00:00').toLocaleDateString('pt-BR') : '—'}</td><td>{v.reforco||v.proxima_dose||'—'}</td><td>{v.veterinario||'—'}</td></tr>) : <tr><td colSpan="4" style={{textAlign:'center',padding:16,fontStyle:'italic'}}>Nenhuma vacina registrada.</td></tr>}</tbody></table>
+   <tbody>{vacinas.length ? vacinas.map((v,i)=><tr key={v.id||i}><td>{v.nome||'—'}</td><td>{v.data ? formatarDataDocumento(v.data) : '—'}</td><td>{v.reforco||v.proxima_dose||'—'}</td><td>{v.veterinario||'—'}</td></tr>) : <tr><td colSpan="4" style={{textAlign:'center',padding:16,fontStyle:'italic'}}>Nenhuma vacina registrada.</td></tr>}</tbody></table>
    <div className="pf-panel"><div className="pf-band">♡ INFORMAÇÕES DE SAÚDE</div><div className="pf-panel-body">
      {[['Doenças',saude.doencas],['Alergias',saude.alergias],['Medicamentos',saude.medicamentos],['Tipo sanguíneo',saude.tipoSanguineo],['Comportamento',saude.comportamento],['Observações',saude.observacoes]].map(([k,v])=><div className="pf-info-row" key={k}><strong>{k}:</strong><span>{v||'Não informado.'}</span></div>)}
    </div></div>
@@ -1548,8 +1558,8 @@ const CarteiraVacinas = ({pet,tutor}) => {
 
 const Certidao = ({pet,tutor}) => {
  const historiaFinal=buscarHistoriaRaca(pet.raca,pet.especie);
- const dataReg=pet.data_registro ? new Date(pet.data_registro).toLocaleDateString('pt-BR') : 'Não informado';
- const dataNasc=pet.data_nascimento ? new Date(pet.data_nascimento+'T12:00:00').toLocaleDateString('pt-BR') : (pet.idade||'Não informado');
+ const dataReg=pet.data_registro ? formatarDataDocumento(pet.data_registro) : 'Não informado';
+ const dataNasc=pet.data_nascimento ? formatarDataDocumento(pet.data_nascimento) : 'Não informado';
  const registro=pet.registro_id || 'CL-'+String(pet.id).slice(-6);
  return <section className="documento-container">
    <MarcaDocumento/><h2 className="titulo-documento">CERTIDÃO DE<br/>NASCIMENTO PET</h2>
@@ -1564,8 +1574,8 @@ const Certidao = ({pet,tutor}) => {
      <LinhaCert label="LOCAL DE NASCIMENTO" valor={pet.local_nascimento}/>
      <LinhaCert label="COR / PELAGEM" valor={pet.cor_pelagem}/>
      <LinhaCert label="NÚMERO DE REGISTRO" valor={registro}/>
-     <LinhaCert label="PAI" valor={pet.pai}/>
-     <LinhaCert label="MÃE" valor={pet.mae}/>
+     <LinhaCert label="PAI BIOLÓGICO" valor={pet.pai}/>
+     <LinhaCert label="MÃE BIOLÓGICA" valor={pet.mae}/>
      <LinhaCert label="TUTOR / RESPONSÁVEL" valor={tutor?.nome}/>
      <LinhaCert label="DATA DE REGISTRO" valor={dataReg}/>
    </div>
@@ -1683,7 +1693,8 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
     reader.readAsDataURL(file);
   };
   const addVacina = () => {
-    if (!novaVacina.nome || !novaVacina.data) { alert('Preencha nome e data'); return; }
+    if (!novaVacina.nome.trim() || !novaVacina.data) { alert('Preencha nome e data'); return; }
+    const data=new Date(novaVacina.data+'T12:00:00');const hoje=new Date();hoje.setHours(23,59,59,999);if(!Number.isFinite(data.getTime())||data>hoje){alert('Informe uma data de aplicação válida, que não esteja no futuro.');return;}
     setVacinas([...vacinas, { id: Date.now(), ...novaVacina }]);
     setNovaVacina({ nome:'', data:'' });
   };
@@ -1788,7 +1799,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
                     <span className="w-2 h-2 rounded-full" style={{backgroundColor:s.pillText}}></span>
                     <div>
                       <div className="text-xs font-semibold">{v.nome}</div>
-                      <div className="text-xs text-gray-500">Aplicada em: {new Date(v.data).toLocaleDateString('pt-BR')}</div>
+                      <div className="text-xs text-gray-500">Aplicada em: {formatarDataDocumento(v.data)}</div>
                     </div>
                   </div>
                   <button onClick={()=>setVacinas(vacinas.filter(x=>x.id!==v.id))} className="text-red-500 text-xs">Remover</button>
@@ -1869,6 +1880,7 @@ const PreviewScreen = ({ onBack }) => {
   const [cupomAplicado, setCupomAplicado] = useState(null);
   const [mostrarCupom, setMostrarCupom] = useState(false);
   const [processando, setProcessando] = useState(false);
+  const compraLock=React.useRef(false);
   const pedidosPet = orders.filter(o => String(o.pet_id) === String(pet.id));
   const aplicarCupom = () => {
     const c = coupons.find(c => c.code.toLowerCase() === cupom.toLowerCase() && c.ativo);
@@ -1877,8 +1889,14 @@ const PreviewScreen = ({ onBack }) => {
   };
   const calcular = (base) => cupomAplicado ? +(base * (1 - cupomAplicado.desconto/100)).toFixed(2) : base;
   const comprar = async () => {
+    if(compraLock.current)return;
     if (!window.confirm('Você será direcionado ao site do Mercado Pago para concluir o pagamento.\n\nDeseja continuar?')) return;
-    setProcessando(true);
+    compraLock.current=true;setProcessando(true);
+    try{
+    const {data:atuais,error:consultaErro}=await sb.from('pedidos').select('id,status').eq('tutor_id',user.id).eq('pet_id',pet.id).eq('tipo','combo1');
+    if(consultaErro)throw new Error('Não foi possível conferir os pedidos. Tente novamente.');
+    if(atuais.some(o=>o.status==='pago')){onRefresh();alert('Este produto já está pago. Atualizando seus documentos.');return;}
+    if(atuais.some(o=>o.status==='pendente')&&!window.confirm('Já existe pedido pendente. Se você já pagou ou tem um Pix em aberto, não pague novamente. Deseja iniciar outro pedido mesmo assim?'))return;
     const base = settings.price_combo1;
     const valor = calcular(base);
     const orderId = Date.now();
@@ -1900,6 +1918,7 @@ const PreviewScreen = ({ onBack }) => {
       setCupom(''); setCupomAplicado(null); setMostrarCupom(false);
       setProcessando(false);
     }
+    }catch(e){alert(e.message||'Não foi possível iniciar o pagamento.');}finally{compraLock.current=false;setProcessando(false);}
   };
   return (
     <div className="space-y-3">
@@ -1926,6 +1945,7 @@ const PreviewScreen = ({ onBack }) => {
 <div className="text-xs rounded-xl p-3 mt-3" style={{background:'#f0fdf4',border:'1px solid #bbf7d0',color:'#166534'}}>
                   <strong>Pix no Mercado Pago:</strong> escolha Pix no checkout. Se aparecer um QR Code, você pode escaneá-lo com outro celular e uma conta bancária de outro titular. O código Pix Copia e Cola também pode estar disponível. Os documentos são liberados após a confirmação.
                 </div>
+        <button type="button" onClick={onRefresh} className="w-full py-2 text-sm underline mt-2">↻ Verificar confirmação do pagamento</button>
         <button onClick={comprar} disabled={processando} className="btn-primary w-full py-3 rounded-xl font-semibold mt-2">
           {processando ? 'Aguarde...' : `💰 Comprar — R$ ${calcular(settings.price_combo1).toFixed(2)}`}
         </button>
@@ -1969,6 +1989,7 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
   const [cupomAplicado, setCupomAplicado] = useState(null);
   const [mostrarCupom, setMostrarCupom] = useState(false);
   const [processando, setProcessando] = useState(false);
+  const compraLock=React.useRef(false);
   const temCombo1 = orders.some(o => String(o.pet_id)===String(pet.id) && o.tipo==='combo1' && o.status==='pago');
   const temCombo2 = orders.some(o => String(o.pet_id)===String(pet.id) && o.tipo==='combo2' && o.status==='pago');
   const pedidosPet = orders.filter(o => String(o.pet_id) === String(pet.id));
@@ -1979,9 +2000,15 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
   };
   const calcular = (base) => cupomAplicado ? +(base * (1 - cupomAplicado.desconto/100)).toFixed(2) : base;
   const comprar = async (tipo) => {
+    if(compraLock.current)return;
     if (tipo === 'combo2' && !temCombo1) { alert('Adquira o Combo 1 antes do QR Code.'); return; }
     if (!window.confirm('Você será direcionado ao site do Mercado Pago para concluir o pagamento.\n\nDeseja continuar?')) return;
-    setProcessando(true);
+    compraLock.current=true;setProcessando(true);
+    try{
+    const {data:atuais,error:consultaErro}=await sb.from('pedidos').select('id,status').eq('tutor_id',user.id).eq('pet_id',pet.id).eq('tipo',tipo);
+    if(consultaErro)throw new Error('Não foi possível conferir os pedidos. Tente novamente.');
+    if(atuais.some(o=>o.status==='pago')){onRefresh();alert('Este produto já está pago. Atualizando seus documentos.');return;}
+    if(atuais.some(o=>o.status==='pendente')&&!window.confirm('Já existe pedido pendente. Se você já pagou ou tem um Pix em aberto, não pague novamente. Deseja iniciar outro pedido mesmo assim?'))return;
     const base = tipo === 'combo1' ? settings.price_combo1 : settings.price_combo2;
     const valor = calcular(base);
     const orderId = Date.now();
@@ -2003,6 +2030,7 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
       setCupom(''); setCupomAplicado(null); setMostrarCupom(false);
       setProcessando(false);
     }
+    }catch(e){alert(e.message||'Não foi possível iniciar o pagamento.');}finally{compraLock.current=false;setProcessando(false);}
   };
   const marcarPerdido = async () => {
     if (pet.is_lost) return;
@@ -3457,7 +3485,12 @@ const App = () => {
     const atualizarAoVoltar = () => { if (document.visibilityState === 'visible') carregarDados(); };
     document.addEventListener('visibilitychange', atualizarAoVoltar);
     window.addEventListener('focus', atualizarAoVoltar);
-    if (adminAppMode || recoveryLink) return; // Não abrir sessão normal durante a recuperação.
+    let intervalo=null;let limite=null;
+    if(pagamento&&!adminAppMode&&!recoveryLink){
+      intervalo=setInterval(atualizarAoVoltar,5000);limite=setTimeout(()=>clearInterval(intervalo),60000);
+    }
+    const limparRetorno=()=>{document.removeEventListener('visibilitychange',atualizarAoVoltar);window.removeEventListener('focus',atualizarAoVoltar);if(intervalo)clearInterval(intervalo);if(limite)clearTimeout(limite);};
+    if (adminAppMode || recoveryLink) return limparRetorno; // Não abrir sessão normal durante a recuperação.
     localStorage.removeItem('rgpet_sessao');
     (async()=>{try{
       const {data,error}=await sb.auth.getSession();
@@ -3466,6 +3499,7 @@ const App = () => {
       else if(codigoParam||pagamento){setView('login');setRegisterMode(!!codigoParam&&!pagamento);}
     }catch{setErroRestauracao(true);}
     finally{setRestaurandoSessao(false);}})();
+    return limparRetorno;
   }, []);
 
   const handleLogin = (u) => {
@@ -3547,7 +3581,7 @@ const App = () => {
       {view === 'profile' && <TutorProfile user={user} onUpdate={(u)=>setUser({...user, ...u})} onGerarPrevia={()=>setView('preview')} />}
       {view === 'preview' && <PreviewScreen onBack={()=>setView('profile')} />}
       {view === 'admin' && isAdmin && <AdminPanel user={user} pets={pets} orders={orders} coupons={coupons} settings={settings} onRefresh={carregarDados} />}
-      {verPet && <ModoApresentacao pet={pets.find(p=>p.id===verPet.id)||verPet} tutor={user} qrLiberado={orders.some(o=>String(o.pet_id)===String(verPet.id) && o.tipo==='combo2' && o.status==='pago')} onClose={()=>setVerPet(null)} />}
+      {verPet && String(verPet.tutor_id)===String(user.id) && orders.some(o=>String(o.pet_id)===String(verPet.id)&&o.tipo==='combo1'&&o.status==='pago') && <ModoApresentacao pet={pets.find(p=>p.id===verPet.id)||verPet} tutor={user} qrLiberado={orders.some(o=>String(o.pet_id)===String(verPet.id) && o.tipo==='combo2' && o.status==='pago')} onClose={()=>setVerPet(null)} />}
     </div>
   );
 };
