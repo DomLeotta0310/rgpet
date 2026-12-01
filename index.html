@@ -671,7 +671,8 @@ const levenshtein = (a, b) => {
 };
 
 const buscarHistoriaRaca = (raca, especie) => {
-  const key = normalizar(raca);
+  const grafia = normalizar(raca);
+  const key = ['shitzu','shitsu','shitz u','shihtsu','shitz','shitsu'].map(normalizar).includes(grafia) ? normalizar('Shih Tzu') : grafia;
   const tipo = normalizar(especie);
   const ehGato = ['gato', 'gata', 'felino', 'felina'].includes(tipo);
   const ehCao = ['cao', 'cadela', 'cachorro', 'cachorra', 'canino', 'canina'].includes(tipo);
@@ -1182,6 +1183,7 @@ const PushDeviceControls = () => {
 };
 
 const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, onConcluir }) => {
+  React.useEffect(()=>{window.scrollTo(0,0);},[primeiroCadastro]);
   const [form, setForm] = useState({...user, notificar_leitura_qr: user.notificar_leitura_qr === true, notificar_pets_perdidos_regiao: user.notificar_pets_perdidos_regiao === true});
   const [salvo, setSalvo] = useState(false);
   const [salvandoTutor,setSalvandoTutor]=useState(false);
@@ -1221,7 +1223,7 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
   };
   return (
     <div className="mobile-container p-4">
-      <h1 className="text-xl font-bold mb-1">{primeiroCadastro ? "1 de 2 — Cadastro do tutor" : "Meus dados de tutor"}</h1>
+      <h1 className="text-xl font-bold mb-1">{primeiroCadastro ? "Etapa 1 de 2 — Vamos conhecer você" : "Meus dados de tutor"}</h1>
       <p className="text-xs text-gray-500 mb-4">Esses dados aparecem no RG de todos os seus pets. <a className="underline font-semibold" href={petfiqSupportUrl()} target="_blank" rel="noopener noreferrer">Precisa de ajuda? Fale com a PetfiQ.</a></p>
       <div className="card space-y-3">
         <div><div className="label">Nome completo{campoObrigatorio("nome")}</div><input {...campoProps("nome")} className="input-field" autoComplete="name" value={form.nome||''} onChange={e=>setForm({...form,nome:e.target.value})} /></div>
@@ -1250,7 +1252,7 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
           </label>
           <p className="text-xs text-gray-600">Os alertas regionais usarão o bairro, a cidade e o estado cadastrados acima. Salve suas preferências e autorize cada celular.</p>{!primeiroCadastro && <PushDeviceControls />}
         </div>
-        <p className="text-xs text-gray-600">* Campos obrigatórios (telefone ou WhatsApp).</p>{erroTutor&&<p role="alert" className="text-sm text-red-700 font-semibold">{erroTutor}</p>}<button type="button" disabled={salvandoTutor} onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{salvandoTutor?"Salvando...":primeiroCadastro ? 'Salvar e cadastrar pet →' : salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
+        <p className="text-xs text-gray-600">* Campos obrigatórios (telefone ou WhatsApp).</p>{erroTutor&&<p role="alert" className="text-sm text-red-700 font-semibold">{erroTutor}</p>}<button type="button" disabled={salvandoTutor} onClick={salvar} className="btn-primary w-full py-3 rounded-xl font-semibold">{salvandoTutor?"Salvando...":primeiroCadastro ? 'Salvar meus dados e continuar →' : salvo ? '✓ Dados salvos!' : '💾 Salvar dados'}</button>
         <div className="border-t pt-3" style={{display:"none"}}>
           <div className="label">PIN de acesso rápido (4 dígitos)</div>
           <div className="flex gap-2">
@@ -1334,9 +1336,9 @@ const ModoApresentacao = ({ pet, tutor, qrLiberado=false, onClose }) => {
   return (
     <div className="fixed top-0 left-0 right-0 bottom-0 z-50 overflow-y-auto" style={{backgroundColor:'#faf6ec'}}>
       <div className="mobile-container p-4 pb-16">
-        <div className="flex justify-between items-center mb-3">
-          <div className="text-xs text-gray-400">Modo apresentação</div>
-          <button type="button" onClick={onClose} aria-label="Fechar apresentação" className="px-4 py-2 rounded-xl font-semibold text-sm" style={{color:'#1a3c2e',background:'#fffefb',border:'1px solid #d1b56d'}}>✕ Fechar</button>
+        <div className="sticky top-0 z-40 flex justify-between items-center mb-3 py-2" style={{background:"#faf6ec"}}>
+          <div className="text-xs text-gray-600">Modo apresentação</div>
+          <button type="button" onClick={onClose} aria-label="Fechar apresentação e voltar" className="px-4 py-2 rounded-xl font-semibold text-sm" style={{color:'#1a3c2e',background:'#fffefb',border:'1px solid #d1b56d'}}>← Voltar ao perfil</button>
         </div>
         <div className="space-y-3">
           <RGDocumento pet={pet} tutor={tutor} qrLiberado={qrLiberado} />
@@ -1565,6 +1567,7 @@ const Certidao = ({pet,tutor}) => {
 
 const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquirido=false, qrPendente=false, precoQR, onAdquirirQR }) => {
   const emEdicao = !!initialPet;
+  React.useEffect(()=>{window.scrollTo(0,0);},[initialPet?.id]);
   const [form, setForm] = useState(initialPet ? {
     nome: initialPet.nome || '', raca: initialPet.raca || '', porte: initialPet.porte || '', idade: initialPet.idade || '',
     data_nascimento: initialPet.data_nascimento || '', foto: initialPet.foto || '', sexo: initialPet.sexo || 'Macho',
@@ -1624,8 +1627,8 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
   };
 
   const salvar = async (destino) => {
-    if (!form.nome) { alert('Informe o nome do pet'); return; }
-    if (!form.especie) { alert('Por favor, selecione se o pet é Cão ou Gato.'); return; }
+    if (!form.nome.trim()) { window.scrollTo(0,0); alert("Informe o nome do pet."); return; }
+    if (!form.especie) { window.scrollTo(0,0); alert('Por favor, selecione se o pet é Cão ou Gato.'); return; }
     setSalvando(true);
 
     let finalPublicId = emEdicao ? initialPet.public_id : 'pet_' + Math.random().toString(36).slice(2,8);
@@ -1656,7 +1659,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
   const handleFoto = (e) => {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
-    reader.onload = ev => setForm({...form, foto: ev.target.result});
+    reader.onload = ev => setForm(prev=>({...prev, foto: ev.target.result}));
     reader.readAsDataURL(file);
   };
   const addVacina = () => {
@@ -1667,15 +1670,23 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
 
   return (
     <div className="mobile-container p-4">
-      <h1 className="text-xl font-bold mb-4">{emEdicao ? 'Editar pet' : 'Cadastrar novo pet'}</h1>
+      <div className="card mb-3" style={{background:"#173c2e",color:"#fff"}}><div className="text-xs font-semibold" style={{color:"#e7cc8b"}}>{emEdicao?"MEUS PETS":"ETAPA 2 DE 2 — DADOS DO PET"}</div><h1 className="text-xl font-bold mt-1">{emEdicao?"Editar pet":"🐾 Agora vamos conhecer seu pet!"}</h1><p className="text-sm mt-2">{emEdicao?"Atualize os dados que desejar.":"Informe nome e espécie para começar. As outras informações podem ser preenchidas agora ou depois."}</p></div>
       <div className="card mb-3 space-y-3">
-        <h2 className="font-semibold text-sm">Dados básicos</h2>
+        <h2 className="font-semibold text-sm">Identificação principal</h2>
+        <div><div className="label">Nome do pet <span style={{color:"#b91c1c"}}>*</span></div><input className="input-field" value={form.nome} onChange={e=>setForm({...form,nome:e.target.value})} /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><div className="label">Espécie <span style={{color:"#b91c1c"}}>*</span></div>
+            <select className="input-field" value={form.especie} onChange={e=>setForm({...form,especie:e.target.value})}><option value="">Selecione...</option><option value="Cão">Cão</option><option value="Gato">Gato</option></select>
+          </div>
+          <div><div className="label">Raça</div><input className="input-field" placeholder="Ex.: Shih Tzu" value={form.raca} onChange={e=>setForm({...form,raca:e.target.value})} /></div>
+        </div>
+
         {!emEdicao && (
-          <div>
+          <details open={!!codigoInicial||undefined} className="border rounded-xl p-3"><summary className="text-sm font-semibold cursor-pointer">Já possui um pingente PetFiQ? (opcional)</summary><div className="mt-2">
             <div className="label" style={{color:'#cc0000'}}>🔗 Código do PetFiQ (Pingente)</div>
             <input className="input-field" placeholder="Ex: CL-A-01" value={form.codigo_pingente} onChange={e=>setForm({...form,codigo_pingente:e.target.value.toUpperCase()})} style={{borderColor: form.codigo_pingente ? '#cc0000' : '#e8dfc8'}} />
             <p className="text-[10px] text-gray-500 mt-1">Preencha se você comprou um QR Code avulso.</p>
-          </div>
+          </div></details>
         )}
         <div>
           <div className="label">Foto do pet</div>
@@ -1688,7 +1699,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
               <input type="file" accept="image/*" style={{display:'none'}} onChange={handleFoto} />
             </label>
           </div>
-          <div className="mt-3">
+          <details open={emEdicao||statusPerdido||undefined} className="mt-3 border rounded-xl p-3"><summary className="text-sm font-semibold cursor-pointer">Situação do pet — {statusPerdido?"Perdido":"Em casa / encontrado"}</summary><div className="mt-3">
             <div className="label">Situação do pet</div>
             <div className="grid grid-cols-2 gap-2" role="group" aria-label="Situação do pet">
               <button type="button" disabled={salvando||alterandoStatus||statusPerdido} onClick={()=>mudarStatusNoCadastro(true)}
@@ -1703,7 +1714,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
               </button>
             </div>
             <p className="text-xs text-gray-500 mt-2">{alterandoStatus ? 'Atualizando situação...' : emEdicao ? 'A situação é atualizada ao tocar no botão cinza. As outras alterações continuam com o botão Salvar.' : 'Ao cadastrar um pet novo, a situação escolhida será registrada ao salvar.'}</p>
-          </div>
+          </div></details>
         </div>
         <div>
           <label className="label" htmlFor="pet-adotado">Este pet foi adotado?</label>
@@ -1713,13 +1724,8 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
           </select>
           <p className="text-xs text-gray-500 mt-1">Ao selecionar Sim, o certificado de adoção será gerado com os dados deste cadastro nos documentos liberados.</p>
         </div>
-        <div><div className="label">Nome do pet</div><input className="input-field" value={form.nome} onChange={e=>setForm({...form,nome:e.target.value})} /></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><div className="label">Espécie</div>
-            <select className="input-field" value={form.especie} onChange={e=>setForm({...form,especie:e.target.value})}><option value="">Selecione...</option><option value="Cão">Cão</option><option value="Gato">Gato</option></select>
-          </div>
-          <div><div className="label">Raça</div><input className="input-field" placeholder="Bulldog Inglês" value={form.raca} onChange={e=>setForm({...form,raca:e.target.value})} /></div>
-        </div>
+      </div>
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">📋 Características, nascimento e filiação (opcional)</summary><div className="space-y-3 mt-3">
         <div className="grid grid-cols-2 gap-3">
           <div><div className="label">Porte</div><input className="input-field" placeholder="Médio" value={form.porte} onChange={e=>setForm({...form,porte:e.target.value})} /></div>
           <div><div className="label">Sexo</div>
@@ -1747,10 +1753,9 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
           <label htmlFor="chk-chip" className="text-sm">Este pet possui microchip</label>
         </div>
         {form.tem_microchip && <div><div className="label">Número do microchip</div><input className="input-field" value={form.microchip} onChange={e=>setForm({...form,microchip:e.target.value})} /></div>}
-      </div>
+      </div></details>
 
-      <div className="card mb-3 space-y-3">
-        <h2 className="font-semibold text-sm">Carteira de Vacinação</h2>
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">💉 Carteira de Vacinação (opcional)</summary><div className="space-y-3 mt-3">
         <p className="text-xs text-gray-500">Adicione as vacinas já aplicadas.</p>
         {vacinas.length > 0 && (
           <div className="space-y-2">
@@ -1776,10 +1781,9 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
           <div><div className="label">Data de aplicação</div><input type="date" className="input-field" value={novaVacina.data} onChange={e=>setNovaVacina({...novaVacina, data:e.target.value})} /></div>
           <button onClick={addVacina} className="btn-primary w-full py-2 rounded-xl text-sm font-semibold">+ Adicionar vacina</button>
         </div>
-      </div>
+      </div></details>
 
-      <div className="card mb-3 space-y-3">
-        <h2 className="font-semibold text-sm">Saúde e comportamento</h2>
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">❤️ Saúde e comportamento (opcional)</summary><div className="space-y-3 mt-3">
         <div><div className="label">Doenças ou condições</div><textarea className="input-field" rows="2" value={form.saude.doencas} onChange={e=>setForm({...form,saude:{...form.saude,doencas:e.target.value}})} /></div>
         <div><div className="label">Alergias</div><textarea className="input-field" rows="2" value={form.saude.alergias} onChange={e=>setForm({...form,saude:{...form.saude,alergias:e.target.value}})} /></div>
         <div><div className="label">Medicamentos contínuos</div><input className="input-field" value={form.saude.medicamentos} onChange={e=>setForm({...form,saude:{...form.saude,medicamentos:e.target.value}})} /></div>
@@ -1793,17 +1797,16 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
           </div>
         </div>
         <div><div className="label">Observações gerais</div><textarea className="input-field" rows="2" value={form.saude.observacoes} onChange={e=>setForm({...form,saude:{...form.saude,observacoes:e.target.value}})} /></div>
-      </div>
+      </div></details>
 
-      <div className="card mb-3 space-y-3">
-        <h2 className="font-semibold text-sm">Contato de emergência</h2>
+      <details open={emEdicao||undefined} className="card mb-3"><summary className="font-bold text-sm cursor-pointer">☎ Contato de emergência (opcional)</summary><div className="space-y-3 mt-3">
         <p className="text-xs text-gray-500">Pessoa de confiança para ser acionada caso você não atenda.</p>
         <div className="grid grid-cols-2 gap-3">
           <div><div className="label">Nome</div><input className="input-field" value={form.emergencia.nome} onChange={e=>setForm({...form,emergencia:{...form.emergencia,nome:e.target.value}})} /></div>
           <div><div className="label">Relação</div><input className="input-field" placeholder="Mãe, vizinho..." value={form.emergencia.relacao} onChange={e=>setForm({...form,emergencia:{...form.emergencia,relacao:e.target.value}})} /></div>
         </div>
         <div><div className="label">Telefone / WhatsApp</div><input className="input-field" value={form.emergencia.telefone} onChange={e=>setForm({...form,emergencia:{...form.emergencia,telefone:e.target.value}})} /></div>
-      </div>
+      </div></details>
 
       {emEdicao && onAdquirirQR && <div className="card mb-3 space-y-2" style={{border:'1px solid #e8dfc8'}}>
         <h2 className="font-semibold text-sm">🏷️ QR Code de identificação</h2>
@@ -1812,7 +1815,7 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
         <button type="button" disabled={salvando||alterandoStatus} onClick={()=>salvar('qr')} className="btn-primary w-full py-3 rounded-xl font-semibold text-sm" style={!qrAdquirido&&!qrPendente?{backgroundColor:'#eab308',color:'#1a3c2e'}:undefined}>{salvando?'Salvando...':qrAdquirido?'Salvar e visualizar QR Code':qrPendente?'Salvar e acompanhar pedido':'Salvar e adquirir QR Code'}</button>
       </div>}
       <div className="flex gap-2 mb-6">
-        <button onClick={salvar} disabled={salvando} className="btn-primary flex-1 px-6 py-3 rounded-xl font-semibold">{salvando ? 'Salvando...' : (emEdicao ? '💾 Salvar alterações' : '💾 Salvar pet')}</button>
+        <button onClick={salvar} disabled={salvando} className="btn-primary flex-1 px-6 py-3 rounded-xl font-semibold">{salvando ? 'Salvando...' : (emEdicao ? '💾 Salvar alterações' : '✓ Finalizar cadastro do pet')}</button>
         <button onClick={onCancel} className="px-6 py-3 rounded-xl border border-gray-300">Cancelar</button>
       </div>
     </div>
@@ -2155,6 +2158,7 @@ const MuralPublicoPerdidos = () => {
   return <main className="perdidos-publicos">
     <div className="perdidos-publicos-wrap">
       <header className="perdidos-publicos-head">
+        <a href="https://rgpet.vercel.app/" className="btn-primary block rounded-xl px-4 py-3 font-semibold mb-3">← Voltar ao RG Pet</a>
         <MarcaDocumento/>
         <p style={{font:'italic 14px Georgia,serif'}}>Registro digital do seu melhor amigo.</p>
         <h1>⚠ Pets perdidos no PetfiQ</h1>
@@ -2267,6 +2271,7 @@ const PublicPetView = ({ publicId }) => {
   const urlMural = 'https://rgpet.vercel.app/?perdidos=1';
   const qrMural = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data='+encodeURIComponent(urlMural);
   return <main className="pub-background">
+    <div className="pub-imprimir-controle sticky top-0 z-40 py-2" style={{background:"#faf6ec"}}><a href="https://rgpet.vercel.app/" className="btn-primary block rounded-xl px-4 py-3 font-semibold">← Voltar ao RG Pet / Minha conta</a></div>
     <div className="pub-compartilhar-controles">
       <button type="button" onClick={()=>compartilharPetfiQ('Ajude a encontrar '+pet.nome+' — PetfiQ',urlCompartilharPet(pet),textoIndividualPerdido(pet))}>↗ Compartilhar ficha deste pet</button>
     </div>
@@ -3390,6 +3395,7 @@ const App = () => {
   const [petEditando, setPetEditando] = useState(null);
   const [tabInicial, setTabInicial] = useState(null);
   const [publicId, setPublicId] = useState(null);
+  React.useEffect(()=>{window.scrollTo(0,0);},[view,petEditando?.id,petSelecionado?.id,publicId]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [registerMode, setRegisterMode] = useState(false);
   const [needPin, setNeedPin] = useState(false);
