@@ -1171,11 +1171,19 @@ const rgpetPushSerial=fn=>{const task=rgpetPushQueue.then(fn,fn);rgpetPushQueue=
 const rgpetPushSync = (uid, explicit=false) => rgpetPushSerial(async()=>{
   if(!uid || !rgpetPushSupported() || Notification.permission!=='granted')return false;
   const consentKey=rgpetPushConsentKey(uid);
-  if(!explicit && localStorage.getItem(consentKey)!=='yes')return false;
   const {data:{user},error:authError}=await sb.auth.getUser();
   if(authError||!user||user.id!==uid||user.app_metadata?.petfiq_admin===true)return false;
   const reg=await rgpetPushRegistration();
   let sub=await reg.pushManager.getSubscription();
+  const ownerKey='rgpet_push_device_owner_v1';
+  if(sub){
+    const {data:owned,error:ownerError}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();
+    if(ownerError)throw ownerError;
+    if(owned){localStorage.setItem(ownerKey,uid);localStorage.setItem(consentKey,'yes');return true;}
+    const oldOwner=localStorage.getItem(ownerKey);
+    if(oldOwner!==uid){if(!await sub.unsubscribe())throw new Error('Não foi possível separar as notificações das contas neste aparelho.');sub=null;localStorage.removeItem(ownerKey);}
+  }
+  if(!explicit && localStorage.getItem(consentKey)!=='yes')return false;
   if(sub){
     const {data:stored,error}=await sb.from('rgpet_push_devices').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();
     if(error)throw error;
@@ -1185,7 +1193,7 @@ const rgpetPushSync = (uid, explicit=false) => rgpetPushSerial(async()=>{
     const json=sub.toJSON();
     const {error:restoreError}=await sb.from('rgpet_push_devices').upsert({endpoint:sub.endpoint,user_id:uid,p256dh:json.keys.p256dh,auth_key:json.keys.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
     if(restoreError)throw new Error('Não foi possível recuperar o registro deste aparelho.');
-    localStorage.setItem(consentKey,'yes');return true;
+    localStorage.setItem(ownerKey,uid);localStorage.setItem(consentKey,'yes');return true;
   }
   const res=await fetch('/api/push-key',{cache:'no-store'});
   if(!res.ok)throw new Error('Serviço de notificações indisponível.');
@@ -1198,7 +1206,7 @@ const rgpetPushSync = (uid, explicit=false) => rgpetPushSerial(async()=>{
   if(!current||current.id!==uid||(!explicit&&localStorage.getItem(consentKey)!=='yes'))return false;
   const {error}=await sb.from('rgpet_push_devices').upsert({endpoint:sub.endpoint,user_id:uid,p256dh:json.keys.p256dh,auth_key:json.keys.auth,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
   if(error)throw error;
-  localStorage.setItem(consentKey,'yes');
+  localStorage.setItem(ownerKey,uid);localStorage.setItem(consentKey,'yes');
   return true;
 });
 const rgpetPushDisable = async () => {
@@ -1213,7 +1221,7 @@ const rgpetPushDisable = async () => {
     if(!sub)return;
     const {error}=await sb.from('rgpet_push_devices').delete().eq('endpoint',sub.endpoint);
     if(error)throw error;
-    await sub.unsubscribe();
+    await sub.unsubscribe();localStorage.removeItem('rgpet_push_device_owner_v1');
   });
 };
 const PushDeviceControls = () => {
@@ -2809,11 +2817,12 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
     if(financeiroLock.current)return;
     const pedido=orders.find(p=>String(p.id)===String(id));
     if(!pedido||pedido.status!=='pendente')return;
-    if(pedido.metodo==='automatico'){alert('Pedido automático: aguarde a confirmação do Mercado Pago. Para recebimento externo ou cortesia, use a liberação manual dos documentos, quando aplicável.');return;}
+    if(!['manual','automatico'].includes(pedido.metodo))return;
+    if(pedido.metodo==='automatico'&&!window.confirm('Este pedido foi iniciado pelo Mercado Pago. Confira se não existe pagamento aprovado ou em processamento por lá. Confirma que deseja registrar um recebimento externo neste mesmo pedido? Se o cliente também pagar pelo Mercado Pago, será necessário conciliar ou devolver o valor duplicado.'))return;
     if(!window.confirm('Confirma que recebeu o pagamento manual de R$ '+Number(pedido.valor).toFixed(2)+'?'))return;
     financeiroLock.current=true;
     try{
-    const {data,error} = await sb.from('pedidos').update({status:'pago'}).eq('id',id).eq('status','pendente').eq('metodo','manual').select('id,status');
+    const {data,error} = await sb.from('pedidos').update({status:'pago',metodo:'manual'}).eq('id',id).eq('status','pendente').eq('metodo',pedido.metodo).select('id,status');
     if(error || !data?.some(p=>String(p.id)===String(id)&&p.status==='pago')){
       alert('Não foi possível confirmar a aprovação. '+(error?.message||'Nenhum pedido pendente foi atualizado.'));
       await onRefresh();return;
@@ -3658,7 +3667,7 @@ const App = () => {
     }
   };
 
-  const handleLogout = async () => { if(!adminAppMode){if(!window.confirm('Ao sair da sua conta, você deixará de receber notificações neste celular. Para continuar recebendo alertas, basta fechar o aplicativo.\n\nDeseja realmente sair da conta?'))return;try{await rgpetPushDisable();}catch(_){alert('Não foi possível desvincular as notificações. Desative-as no perfil antes de sair.');return;}} sessaoGeracao.current++;await sb.auth.signOut({scope:'local'});sessaoGeracao.current++;setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
+  const handleLogout = async () => { if(!adminAppMode&&!window.confirm('Deseja sair da conta? As notificações autorizadas continuarão neste aparelho. Para interrompê-las, use Desativar notificações no perfil.'))return; sessaoGeracao.current++;await sb.auth.signOut({scope:'local'});sessaoGeracao.current++;setPets([]); setOrders([]); setAdmUnlocked(false); setAdmChanging(false); setUser(null); setPetSelecionado(null); setView(adminAppMode ? 'login' : 'landing'); setNeedPin(false); setVerPet(null); setPetEditando(null); setCodigoInicial(null); localStorage.removeItem('rgpet_sessao'); };
   
   const handleUnlockPin = async () => { setNeedPin(false); setPinUser(null); setView('login'); };
 
