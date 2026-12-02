@@ -3497,6 +3497,8 @@ const App = () => {
   const [msgPagamento, setMsgPagamento] = useState(null);
   const [codigoInicial, setCodigoInicial] = useState(null);
 
+  const [semConexao,setSemConexao]=useState(()=>navigator.onLine===false);
+  const [erroDados,setErroDados]=useState(false);
   const cargaSeq=React.useRef(0);
   const pedidosSeq=React.useRef(0);
   const sessaoGeracao=React.useRef(0);
@@ -3517,8 +3519,8 @@ const App = () => {
       if(ps===pedidosSeq.current&&!o.error&&o.data)setOrders(o.data);
       if(!c.error&&c.data)setCoupons(c.data);
       if(!f.error&&f.data)setSettings(f.data);
-      if(p.error||o.error||c.error||f.error)console.warn('RG Pet: atualização parcial dos dados.');
-    }catch(e){console.warn('RG Pet: atualização indisponível.');}
+      setErroDados(!!(p.error||o.error||c.error||f.error));
+    }catch(e){if(seq===cargaSeq.current&&geracao===sessaoGeracao.current)setErroDados(true);}
     finally{if(seq===cargaSeq.current&&geracao===sessaoGeracao.current)setCarregando(false);}
   };
   const atualizarSomentePedidos=async()=>{
@@ -3552,11 +3554,14 @@ const App = () => {
     };
     document.addEventListener('visibilitychange', atualizarAoVoltar);
     window.addEventListener('focus', atualizarAoVoltar);
+    const offline=()=>setSemConexao(true);
+    const online=()=>{setSemConexao(false);if(!p&&params.get('perdidos')!=='1'&&!recoveryLink)void carregarDados();};
+    window.addEventListener('offline',offline);window.addEventListener('online',online);
     let intervalo=null;let limite=null;
     if(pagamento&&!adminAppMode&&!recoveryLink){
       intervalo=setInterval(()=>{if(document.visibilityState==='visible')void atualizarSomentePedidos();},5000);limite=setTimeout(()=>clearInterval(intervalo),60000);
     }
-    const limparRetorno=()=>{document.removeEventListener('visibilitychange',atualizarAoVoltar);window.removeEventListener('focus',atualizarAoVoltar);if(intervalo)clearInterval(intervalo);if(limite)clearTimeout(limite);};
+    const limparRetorno=()=>{window.removeEventListener('offline',offline);window.removeEventListener('online',online);document.removeEventListener('visibilitychange',atualizarAoVoltar);window.removeEventListener('focus',atualizarAoVoltar);if(intervalo)clearInterval(intervalo);if(limite)clearTimeout(limite);};
     if (adminAppMode || recoveryLink) return limparRetorno; // Não abrir sessão normal durante a recuperação.
     localStorage.removeItem('rgpet_sessao');
     (async()=>{try{
@@ -3604,6 +3609,7 @@ const App = () => {
           <button type="button" onClick={handleLogout} className="rounded-xl px-4 py-2 text-sm font-semibold" style={{color:'#422719',background:'#f9ead1'}}>Sair</button>
         </div>
       </header>
+      {(semConexao||erroDados)&&<div role="status" className="mx-auto p-3 text-sm" style={{background:'#fef3c7',color:'#92400e'}}>{semConexao?'Sem conexão. Não realize operações financeiras até reconectar.':'Dados parcialmente atualizados. Confira antes de alterar registros.'}{!semConexao&&<button type="button" onClick={()=>void carregarDados()} className="underline ml-2">Tentar novamente</button>}</div>}
       <AdminPanel user={user} pets={pets} orders={orders} coupons={coupons} settings={settings} onRefresh={carregarDados}/>
     </div>;
   }
@@ -3619,6 +3625,7 @@ const App = () => {
   return (
     <div className="min-h-screen" style={{backgroundColor:'#faf6ec'}}>
       <Navbar user={user} currentView={view} onNavigate={destino=>{if((view==='newPet'||petEditando)&&!window.confirm('Sair do cadastro? As alterações não salvas serão perdidas.'))return;setPetSelecionado(null);setPetEditando(null);setTabInicial(null);setCodigoInicial(null);setView(destino);}} onLogout={handleLogout} isAdmin={isAdmin} />
+      {(semConexao||erroDados) && <div role="status" className="mobile-container px-4 pt-3"><div className="rounded-xl p-3 text-xs" style={{background:'#fef3c7',color:'#92400e'}}>{semConexao?'Sem conexão com a internet. Mantenha esta tela aberta para não perder alterações ainda não salvas.':'Não foi possível atualizar todos os dados. Confira sua conexão antes de realizar um pagamento ou novo cadastro.'}{!semConexao&&<button type="button" onClick={()=>void carregarDados()} className="underline font-semibold ml-2">Tentar novamente</button>}</div></div>}
       {msgPagamento && (
         <div className="mobile-container px-4 pt-3">
           <div className="p-3 rounded-xl text-sm font-semibold text-center" style={{backgroundColor: msgPagamento.tipo==='sucesso'?'#dcfce7':'#fef3c7', color: msgPagamento.tipo==='sucesso'?'#15803d':'#a16207'}}>
