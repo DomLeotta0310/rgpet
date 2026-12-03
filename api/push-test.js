@@ -9,7 +9,7 @@ async function sendPush(sub,payload){
  if(pub.length!==65||priv.length!==32)throw Error('invalid key');
  const key=crypto.createPrivateKey({key:{kty:'EC',crv:'P-256',x:enc(pub.subarray(1,33)),y:enc(pub.subarray(33)),d:enc(priv)},format:'jwk'});
  const head=enc(JSON.stringify({typ:'JWT',alg:'ES256'}));
- const claims=enc(JSON.stringify({aud:url.origin,exp:Math.floor(Date.now()/1000)+3600,sub:'https://rgpet.vercel.app'}));
+ const claims=enc(JSON.stringify({aud:url.origin,exp:Math.floor(Date.now()/1000)+3600,sub:'https://rgpet.netlify.app'}));
  const jwt=head+'.'+claims+'.'+enc(crypto.sign('sha256',Buffer.from(head+'.'+claims),{key,dsaEncoding:'ieee-p1363'}));
  const client=b64(sub.p256dh), auth=b64(sub.auth_key);
  if(client.length!==65||auth.length!==16)throw Error('invalid subscription');
