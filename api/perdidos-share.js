@@ -2,7 +2,7 @@
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export default function handler(req,res) {
   if(req.method!=='GET'&&req.method!=='HEAD')return res.status(405).end();
-  const origin='https://rgpet.vercel.app';
+  const origin='https://rgpet.netlify.app';
   const share=origin+'/api/perdidos-share';
   const dest=origin+'/?perdidos=1';
   const image=origin+'/api/perdidos-image';
