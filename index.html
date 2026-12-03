@@ -7,7 +7,7 @@
 <link rel="manifest" id="petfiq-manifest" href="/manifest.json?v=2">
 <script>
 (function(){
-  const dedicatedAdminDomain = location.hostname === 'petfiq-adm.vercel.app' || location.hostname.startsWith('petfiq-adm-');
+  const dedicatedAdminDomain = location.hostname === 'petfiq-adm.netlify.app' || location.hostname.startsWith('petfiq-adm-');
   if (!(dedicatedAdminDomain || location.pathname === '/adm' || location.pathname.startsWith('/adm/') || new URLSearchParams(location.search).get('adm_app') === '1')) return;
   document.title='PetfiQ ADM — Cão Leotta';
   document.getElementById('petfiq-manifest').href=dedicatedAdminDomain?'/manifest-admin-standalone.json?v=1':'/manifest-admin.json?v=1';
@@ -854,7 +854,7 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
         if (!form.nome.trim() || !email || form.senha.length < 8) throw new Error('Informe nome, e-mail e senha de pelo menos 8 caracteres.');
         const dominio=email.split('@').pop();const sugestoes={'uahoo.com':'yahoo.com','gmal.com':'gmail.com','gmial.com':'gmail.com','hotmal.com':'hotmail.com','outlok.com':'outlook.com'};
         if(sugestoes[dominio]&&!window.confirm('Confira seu e-mail. Você quis dizer @'+sugestoes[dominio]+'? Toque em Cancelar para corrigir ou OK para manter o endereço informado.'))return;
-        const {data,error}=await sb.auth.signUp({email,password:form.senha,options:{emailRedirectTo:'https://rgpet.vercel.app/',data:{nome:form.nome.trim(),notificar_leitura_qr:form.notificar_leitura_qr===true,notificar_pets_perdidos_regiao:form.notificar_pets_perdidos_regiao===true}}});
+        const {data,error}=await sb.auth.signUp({email,password:form.senha,options:{emailRedirectTo:'https://rgpet.netlify.app/',data:{nome:form.nome.trim(),notificar_leitura_qr:form.notificar_leitura_qr===true,notificar_pets_perdidos_regiao:form.notificar_pets_perdidos_regiao===true}}});
         if(error){if(error.code==='over_email_send_rate_limit'||error.status===429)throw new Error('Limite temporário de cadastro atingido. Tente novamente mais tarde com o mesmo e-mail.');if(error.code==='user_already_exists'||error.code==='email_exists')throw new Error('Se já possui conta, entre com seu e-mail ou recupere a senha.');throw new Error('Não foi possível criar a conta agora. Confira os dados ou fale com o suporte. Não é necessário trocar de e-mail.');}
         if(!data.session){setModo('confirmar');setForm(prev=>({...prev,senha:''}));setMsg('Abra sua caixa de e-mail e toque no link de confirmação para continuar.');return;}
       } else {
@@ -867,13 +867,13 @@ const LoginScreen = ({ onLogin, initialRegister, onBackToLanding, adminOnly=fals
 
   const reenviarConfirmacao=async()=>{
     if(carregando)return;setCarregando(true);setErro('');setMsg('');
-    try{const {error}=await sb.auth.resend({type:'signup',email:form.email.trim().toLowerCase(),options:{emailRedirectTo:'https://rgpet.vercel.app/'}});
+    try{const {error}=await sb.auth.resend({type:'signup',email:form.email.trim().toLowerCase(),options:{emailRedirectTo:'https://rgpet.netlify.app/'}});
     if(error)throw error;setMsg('Solicitação recebida. Confira sua caixa de entrada e o spam.');
     }catch(e){setErro(e.status===429||e.code==='over_email_send_rate_limit'?'Limite temporário de envio atingido. Tente novamente mais tarde com o mesmo e-mail.':'Não foi possível reenviar agora. Confira o endereço ou fale com o suporte.');}finally{setCarregando(false);}
   };
   const solicitarRecuperacao=async(e)=>{
     e.preventDefault();setErro('');setMsg('');setCarregando(true);
-    try {const {error}=await sb.auth.resetPasswordForEmail(resetEmail.trim().toLowerCase(),{redirectTo:(adminOnly?'https://petfiq-adm.vercel.app/':'https://rgpet.vercel.app/')+'?recuperar=1'});
+    try {const {error}=await sb.auth.resetPasswordForEmail(resetEmail.trim().toLowerCase(),{redirectTo:(adminOnly?'https://petfiq-adm.netlify.app/':'https://rgpet.netlify.app/')+'?recuperar=1'});
       if(error) throw error;
       setMsg('Se a conta estiver cadastrada, você receberá um link para redefinir sua senha.');
     }catch{setErro('Não foi possível enviar a solicitação agora. Tente novamente mais tarde.');}finally{setCarregando(false);}
@@ -1411,7 +1411,7 @@ const imprimirDocumentosA4 = (pet,tutor,qrLiberado) => {
   const foto=typeof pet.foto==='string'&&/^data:image\/(?:jpeg|png|webp|gif);base64,[a-z0-9+/=]+$/i.test(pet.foto)?pet.foto:'';
   const photo=(cls)=>foto?'<img class="'+cls+'" src="'+e(foto)+'" alt="Foto do pet">':'<div class="'+cls+' empty">Sem foto</div>';
   const imgLogo='<img class="logo" src="'+logo+'" alt="Cão Leotta">';
-  const link='https://rgpet.vercel.app/?pet='+encodeURIComponent(pet.public_id||'');
+  const link='https://rgpet.netlify.app/?pet='+encodeURIComponent(pet.public_id||'');
   const qr=qrLiberado&&pet.public_id?'<div class="qr"><img src="'+e('https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=12&data='+encodeURIComponent(link))+'" alt="QR Code da ficha pública"><small>Ficha pública</small></div>':'';
   const fields=[['RG Pet Nº',registro],['Nome',pet.nome],['Espécie',pet.especie],['Raça',pet.raca],['Sexo',pet.sexo],['Nascimento',formatarDataDocumento(pet.data_nascimento)],['Cor',pet.cor_pelagem],['Tutor(a)',tutor?.nome]];
   const rows=fields.map(([k,v])=>'<div class="field"><b>'+e(k)+'</b><span>'+val(v)+'</span></div>').join('');
@@ -1447,11 +1447,11 @@ const ModoApresentacao = ({ pet, tutor, qrLiberado=false, onClose }) => {
           <CertificadoAdocao pet={pet} tutor={tutor} />
           <section className="pf-mural-apresentacao">
             <h2 className="font-bold text-base">Ajude um pet perdido a voltar para casa</h2>
-            <a href="https://rgpet.vercel.app/?perdidos=1" target="_blank" rel="noopener noreferrer" aria-label="Abrir mural de pets perdidos">
-              <img src={'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data='+encodeURIComponent('https://rgpet.vercel.app/?perdidos=1')} alt="QR Code da página de pets perdidos"/>
+            <a href="https://rgpet.netlify.app/?perdidos=1" target="_blank" rel="noopener noreferrer" aria-label="Abrir mural de pets perdidos">
+              <img src={'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data='+encodeURIComponent('https://rgpet.netlify.app/?perdidos=1')} alt="QR Code da página de pets perdidos"/>
             </a>
             <p className="text-sm mb-3">Escaneie, conheça os pets desaparecidos e ajude a divulgar. Compartilhar pode ajudar um animal a reencontrar sua família.</p>
-            <a href="https://rgpet.vercel.app/?perdidos=1" target="_blank" rel="noopener noreferrer" className="block text-sm underline mb-3">Abrir página de pets perdidos</a>
+            <a href="https://rgpet.netlify.app/?perdidos=1" target="_blank" rel="noopener noreferrer" className="block text-sm underline mb-3">Abrir página de pets perdidos</a>
             <button type="button" className="btn-primary w-full py-3 rounded-xl font-semibold text-sm" onClick={async()=>{const resultado=await compartilharPetfiQ('PETS DESAPARECIDOS — PETFIQ',urlCompartilharMural,textoColetivoPerdidos);if(resultado==='copiado')alert('Link copiado para compartilhar!');}}>↗ Compartilhar pets perdidos</button>
           </section>
         </div>
@@ -1533,7 +1533,7 @@ const MarcaDocumento = () => <div className="marca-documento">
 const SeloAdocao = ({pet}) => petFoiAdotado(pet) ? <div className="pf-selo-final" aria-label="Pet adotado com amor"><img src="data:image/webp;base64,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" alt="PET — cachorro e gato dourados — ADOTADO COM AMOR" /></div> : null;
 const QRDocumento = ({pet,liberado=false}) => {
  if (!liberado || !pet.public_id) return null;
- const link = 'https://rgpet.vercel.app/?pet=' + encodeURIComponent(pet.public_id);
+ const link = 'https://rgpet.netlify.app/?pet=' + encodeURIComponent(pet.public_id);
  const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&color=111111&bgcolor=ede4cf&data=' + encodeURIComponent(link);
  return <div className="pf-qr-documento"><img src={qr} alt={'QR Code de identificação de '+pet.nome}/><span>ESCANEIE MEU QR</span></div>;
 };
@@ -1988,7 +1988,7 @@ const PreviewScreen = ({ onBack }) => {
       try {
         const {data:authPagamento}=await sb.auth.getSession();
         if(!authPagamento?.session?.access_token) throw new Error('Entre novamente na sua conta para pagar.');
-        const resp = await fetch('https://rgpet.vercel.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+authPagamento.session.access_token }, body: JSON.stringify({ titulo: 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)', valor: valor, petId: pet.id, tipo: 'combo1', orderId: orderId, userEmail: user.email }) });
+        const resp = await fetch('https://rgpet.netlify.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+authPagamento.session.access_token }, body: JSON.stringify({ titulo: 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)', valor: valor, petId: pet.id, tipo: 'combo1', orderId: orderId, userEmail: user.email }) });
         const data = await resp.json();
         if (data.init_point) { window.location.href = data.init_point; }
         else { alert('Erro ao gerar pagamento: ' + (data.error || 'desconhecido')); setProcessando(false); }
@@ -2100,7 +2100,7 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
       try {
         const {data:authPagamento}=await sb.auth.getSession();
         if(!authPagamento?.session?.access_token) throw new Error('Entre novamente na sua conta para pagar.');
-        const resp = await fetch('https://rgpet.vercel.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+authPagamento.session.access_token }, body: JSON.stringify({ titulo: tipo === 'combo1' ? 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)' : 'PetfiQ — QR Code de Emergência', valor: valor, petId: pet.id, tipo: tipo, orderId: orderId, userEmail: user.email }) });
+        const resp = await fetch('https://rgpet.netlify.app/api/create-payment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization:'Bearer '+authPagamento.session.access_token }, body: JSON.stringify({ titulo: tipo === 'combo1' ? 'PetfiQ — Combo 1 (RG + Carteirinha + Certidão)' : 'PetfiQ — QR Code de Emergência', valor: valor, petId: pet.id, tipo: tipo, orderId: orderId, userEmail: user.email }) });
         const data = await resp.json();
         if (data.init_point) { window.location.href = data.init_point; }
         else { alert('Erro ao gerar pagamento: ' + (data.error || 'desconhecido')); setProcessando(false); }
@@ -2217,7 +2217,7 @@ const PetDetail = ({ user, pet, orders, coupons, settings, onRefresh, onBack, on
               {temCombo2 ? (
                 <>
                   <h2 className="font-bold text-base mb-3">QR Code de Emergência</h2>
-                  <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent('https://rgpet.vercel.app/?pet=' + pet.public_id)}`} className="mx-auto border rounded-xl p-2" />
+                  <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent('https://rgpet.netlify.app/?pet=' + pet.public_id)}`} className="mx-auto border rounded-xl p-2" />
                   <p className="text-xs text-gray-500 mt-3">Imprima e coloque na coleira.</p>
                   {pet.public_id ? (
                     <button onClick={()=>setMostrarQRImpressao(true)} className="btn-primary w-full py-3 rounded-xl font-semibold text-sm mt-4">
@@ -2255,8 +2255,8 @@ const compartilharPetfiQ = async (titulo, url, mensagem='') => {
   catch (erro) { window.prompt('Copie o link para compartilhar:',url); return 'manual'; }
 };
 const textoColetivoPerdidos = '🚨 Pets perdidos no PetfiQ 🐾\nVeja as fotos, conheça os animais desaparecidos e ajude a divulgar. ❤️';
-const urlCompartilharMural = 'https://rgpet.vercel.app/api/perdidos-share';
-const urlCompartilharPet = pet => 'https://rgpet.vercel.app/api/pet-share?pet='+encodeURIComponent(pet.public_id)+'&v=2';
+const urlCompartilharMural = 'https://rgpet.netlify.app/api/perdidos-share';
+const urlCompartilharPet = pet => 'https://rgpet.netlify.app/api/pet-share?pet='+encodeURIComponent(pet.public_id)+'&v=2';
 const textoIndividualPerdido = pet => {
   const local=[pet.bairro_desaparecimento,pet.cidade_desaparecimento,pet.uf_desaparecimento].filter(Boolean).join(', ');
   return '🚨 Ajude a encontrar '+pet.nome+'! 🐾'+(local?'\n📍 '+local:'')+'\nViu este pet? Abra a ficha e fale com o tutor. Compartilhe! ❤️';
@@ -2286,7 +2286,7 @@ const MuralPublicoPerdidos = () => {
   return <main className="perdidos-publicos">
     <div className="perdidos-publicos-wrap">
       <header className="perdidos-publicos-head">
-        <a href="https://rgpet.vercel.app/" className="btn-primary block rounded-xl px-4 py-3 font-semibold mb-3">← Voltar ao RG Pet</a>
+        <a href="https://rgpet.netlify.app/" className="btn-primary block rounded-xl px-4 py-3 font-semibold mb-3">← Voltar ao RG Pet</a>
         <MarcaDocumento/>
         <p style={{font:'italic 14px Georgia,serif'}}>Registro digital do seu melhor amigo.</p>
         <h1>⚠ Pets perdidos no PetfiQ</h1>
@@ -2300,7 +2300,7 @@ const MuralPublicoPerdidos = () => {
         petsPerdidos.length===0?<p className="p-6 text-center">Nenhum pet está sinalizado como perdido neste momento.</p>:
         <div className="perdidos-publicos-lista">
           {petsPerdidos.map(p=>{
-            const url='https://rgpet.vercel.app/?pet='+encodeURIComponent(p.public_id);
+            const url='https://rgpet.netlify.app/?pet='+encodeURIComponent(p.public_id);
             const urlShare=urlCompartilharPet(p);
             const local=[p.bairro_desaparecimento,p.cidade_desaparecimento,p.uf_desaparecimento].filter(Boolean).join(' • ');
             return <article className="perdidos-publicos-card" key={p.id}>
@@ -2395,11 +2395,11 @@ const PublicPetView = ({ publicId }) => {
   const whatsapp = String(tutor.whatsapp || tutor.telefone || '').replace(/\D/g,'');
   const numeroWhatsapp = whatsapp.startsWith('55') ? whatsapp : '55'+whatsapp;
   const temSaude = saudeCampos.some(([k,v])=>Boolean(v));
-  const urlPublica = 'https://rgpet.vercel.app/?pet='+encodeURIComponent(pet.public_id);
-  const urlMural = 'https://rgpet.vercel.app/?perdidos=1';
+  const urlPublica = 'https://rgpet.netlify.app/?pet='+encodeURIComponent(pet.public_id);
+  const urlMural = 'https://rgpet.netlify.app/?perdidos=1';
   const qrMural = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data='+encodeURIComponent(urlMural);
   return <main className="pub-background">
-    <div className="pub-imprimir-controle sticky top-0 z-40 py-2" style={{background:"#faf6ec"}}><a href="https://rgpet.vercel.app/" className="btn-primary block rounded-xl px-4 py-3 font-semibold">← Voltar ao RG Pet / Minha conta</a></div>
+    <div className="pub-imprimir-controle sticky top-0 z-40 py-2" style={{background:"#faf6ec"}}><a href="https://rgpet.netlify.app/" className="btn-primary block rounded-xl px-4 py-3 font-semibold">← Voltar ao RG Pet / Minha conta</a></div>
     <div className="pub-compartilhar-controles">
       <button type="button" onClick={()=>compartilharPetfiQ('Ajude a encontrar '+pet.nome+' — PetfiQ',urlCompartilharPet(pet),textoIndividualPerdido(pet))}>↗ Compartilhar ficha deste pet</button>
     </div>
@@ -2487,7 +2487,7 @@ const PublicPetView = ({ publicId }) => {
 const QRCodeFisicoModal = ({ pet, tutor, onClose, mostrarEndereco = true }) => {
   const [formato, setFormato] = useState('quadrado');
   const [tamanho, setTamanho] = useState('3');
-  const publicUrl = `https://rgpet.vercel.app/?pet=${pet.public_id}`;
+  const publicUrl = `https://rgpet.netlify.app/?pet=${pet.public_id}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(publicUrl)}`;
   const registroId = pet.registro_id || 'CL-'+String(pet.id).slice(-6);
   const tamanhoCm = parseFloat(tamanho);
@@ -2744,7 +2744,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
   const labelsCadastro={incompleto:'Cadastro incompleto',sem_pet:'Completo • sem pet',sem_pedido:'Pet cadastrado • documentos pendentes',pagamento:'Aguardando pagamento',liberado:'Documentos liberados'};
   const labelsFaltas={nome:'Nome',contato:'Telefone ou WhatsApp válido',bairro:'Bairro',cidade:'Cidade',uf:'UF'};
   const linkContatoCadastro=(t,canal,fase)=>{
-    const msg='Olá, '+(t.nome||'tutor(a)')+'! Tudo bem? Aqui é da PetfiQ. '+(fase==='incompleto'?'Seu cadastro ainda não foi concluído.':fase==='sem_pet'?'Seu cadastro está pronto para cadastrar seu pet.':'Estamos à disposição para ajudar com seu RG Pet.')+' Encontrou alguma dificuldade? Podemos ajudar! https://rgpet.vercel.app/';
+    const msg='Olá, '+(t.nome||'tutor(a)')+'! Tudo bem? Aqui é da PetfiQ. '+(fase==='incompleto'?'Seu cadastro ainda não foi concluído.':fase==='sem_pet'?'Seu cadastro está pronto para cadastrar seu pet.':'Estamos à disposição para ajudar com seu RG Pet.')+' Encontrou alguma dificuldade? Podemos ajudar! https://rgpet.netlify.app/';
     if(canal==='email')return 'mailto:'+encodeURIComponent(t.email)+'?subject='+encodeURIComponent('Atendimento PetfiQ')+'&body='+encodeURIComponent(msg);
     let n=String(rgpetValidContact(t.whatsapp)?t.whatsapp:t.telefone||'').replace(/\D/g,'');
     if(n.length===10||n.length===11)n='55'+n;
@@ -3037,7 +3037,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
     
     for (let i = 1; i <= qtd; i++) {
       const code = `CL-${loteLetra}-${String(i).padStart(2, '0')}`;
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent('https://rgpet.vercel.app/?pet=' + code)}`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent('https://rgpet.netlify.app/?pet=' + code)}`;
       html += `<div class="item">
         <div class="placa">
           <img class="qr" src="${qrUrl}" />
@@ -3251,7 +3251,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
           <div className="card">
             <div className="font-bold text-sm mb-3">Divulgação dos pets desaparecidos</div>
             <div className="flex gap-2 flex-wrap">
-              <a href="https://rgpet.vercel.app/?perdidos=1" target="_blank" rel="noopener noreferrer" className="flex-1 text-center rounded-xl px-3 py-3 font-bold text-sm" style={{background:'#fffaf0',color:'#173c2e',border:'1px solid #b69a57',minWidth:155}}>🐾 Página pública de perdidos ↗</a>
+              <a href="https://rgpet.netlify.app/?perdidos=1" target="_blank" rel="noopener noreferrer" className="flex-1 text-center rounded-xl px-3 py-3 font-bold text-sm" style={{background:'#fffaf0',color:'#173c2e',border:'1px solid #b69a57',minWidth:155}}>🐾 Página pública de perdidos ↗</a>
               <button type="button" onClick={async()=>{const r=await compartilharPetfiQ('PETS DESAPARECIDOS — PETFIQ',urlCompartilharMural,textoColetivoPerdidos);if(r==='copiado')alert('Link copiado para compartilhar!');}} className="flex-1 rounded-xl px-3 py-3 font-bold text-sm" style={{background:'#087436',color:'#fff',minWidth:155}}>↗ Compartilhar página</button>
             </div>
           </div>
@@ -3453,8 +3453,8 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
                 <div className="flex gap-3 items-center flex-wrap">
                   <div className="w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center" style={{background:'#f0e5d1',border:'1px solid #dec48c'}}>{pet.foto?<img src={pet.foto} alt={'Foto de '+pet.nome} style={{width:'100%',height:'100%',objectFit:'contain',objectPosition:'center',display:'block'}}/>:<span className="text-3xl">🐾</span>}</div>
                   <div className="min-w-0 flex-1"><div className="font-bold text-lg" style={{color:'#173c2e'}}>{pet.nome}</div><div className="text-xs text-gray-600 break-all">{pet.registro_id||'Sem número de registro'}</div><div className="text-xs font-bold mt-2" style={{color:pet.is_lost?'#b91c1c':'#15803d'}}>{pet.is_lost?'⚠ PET PERDIDO':'✓ PET ENCONTRADO / EM CASA'}</div></div>
-                  {pet.public_id && <a href={'https://rgpet.vercel.app/?pet='+encodeURIComponent(pet.public_id)} target="_blank" rel="noopener noreferrer" title="Abrir ficha pública de identificação" className="flex-shrink-0 text-center rounded-xl p-2" style={{background:'#fff',border:'1px solid #dec48c',color:'#173c2e',width:116}}>
-                    <img width="96" height="96" loading="lazy" src={'https://api.qrserver.com/v1/create-qr-code/?size=192x192&margin=5&data='+encodeURIComponent('https://rgpet.vercel.app/?pet='+encodeURIComponent(pet.public_id))} alt={'QR Code público de '+pet.nome} style={{display:'block',maxWidth:'100%',height:'auto',margin:'0 auto'}}/>
+                  {pet.public_id && <a href={'https://rgpet.netlify.app/?pet='+encodeURIComponent(pet.public_id)} target="_blank" rel="noopener noreferrer" title="Abrir ficha pública de identificação" className="flex-shrink-0 text-center rounded-xl p-2" style={{background:'#fff',border:'1px solid #dec48c',color:'#173c2e',width:116}}>
+                    <img width="96" height="96" loading="lazy" src={'https://api.qrserver.com/v1/create-qr-code/?size=192x192&margin=5&data='+encodeURIComponent('https://rgpet.netlify.app/?pet='+encodeURIComponent(pet.public_id))} alt={'QR Code público de '+pet.nome} style={{display:'block',maxWidth:'100%',height:'auto',margin:'0 auto'}}/>
                     <span style={{display:'block',fontSize:10,fontWeight:700,marginTop:4}}>QR DO PET ↗</span>
                   </a>}
                 </div>
@@ -3484,7 +3484,7 @@ const AdminPanel = ({ user, pets, orders, coupons, settings, onRefresh }) => {
                 </div>
                 <div className="flex gap-2">
                   <button type="button" onClick={()=>setPetVisualizando(null)} className="btn-primary flex-1 rounded-xl py-3 text-sm font-bold">Fechar ficha</button>
-                  {pet.public_id && <a href={'https://rgpet.vercel.app/?pet='+encodeURIComponent(pet.public_id)} target="_blank" rel="noopener noreferrer" className="flex-1 text-center rounded-xl py-3 text-sm font-bold" style={{color:'#173c2e',background:'#e9d6a8'}}>Ficha pública ↗</a>}
+                  {pet.public_id && <a href={'https://rgpet.netlify.app/?pet='+encodeURIComponent(pet.public_id)} target="_blank" rel="noopener noreferrer" className="flex-1 text-center rounded-xl py-3 text-sm font-bold" style={{color:'#173c2e',background:'#e9d6a8'}}>Ficha pública ↗</a>}
                 </div>
                 <p className="text-xs text-gray-500 text-center">Consulta administrativa. Nenhuma informação será alterada.</p>
               </div>
@@ -3536,7 +3536,7 @@ const AdmDevicePin = ({user, changing, onUnlock, onExit}) => {
 };
 
 const App = () => {
-  const adminAppMode = (window.location.hostname === 'petfiq-adm.vercel.app' || window.location.hostname.startsWith('petfiq-adm-') || window.location.pathname === '/adm' || window.location.pathname.startsWith('/adm/') || new URLSearchParams(window.location.search).get('adm_app') === '1');
+  const adminAppMode = (window.location.hostname === 'petfiq-adm.netlify.app' || window.location.hostname.startsWith('petfiq-adm-') || window.location.pathname === '/adm' || window.location.pathname.startsWith('/adm/') || new URLSearchParams(window.location.search).get('adm_app') === '1');
   const [user, setUser] = useState(null);
   useEffect(()=>{
     const uid=user?.auth_user_id;
