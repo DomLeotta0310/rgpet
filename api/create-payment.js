@@ -1,4 +1,4 @@
-const ROOT = 'https://rgpet.vercel.app';
+const ROOT = 'https://rgpet.netlify.app';
 const SUPABASE_DEFAULT = 'https://hlptvfzthfdvjikogjek.supabase.co';
 const moneyInCents = v => {
   const n = Number(v);
