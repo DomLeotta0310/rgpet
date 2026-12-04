@@ -1295,7 +1295,7 @@ const TutorProfile = ({ user, onUpdate, onGerarPrevia, primeiroCadastro=false, o
           <h2 className="font-semibold text-sm" style={{color:'#1a3c2e'}}>🔔 Preferências de notificação</h2>
           <label className="flex items-start gap-3 text-sm cursor-pointer">
             <input type="checkbox" className="mt-1" checked={form.notificar_leitura_qr===true} onChange={e=>setForm({...form,notificar_leitura_qr:e.target.checked})}/>
-            <span>Avisar quando o QR Code dos meus pets for escaneado.</span>
+            <span>Avisar quando o QR Code dos meus pets for escaneado.<small className="block text-xs text-gray-600 mt-1">A ficha pública pode ser consultada repetidamente. Para evitar alertas repetidos, os avisos de leitura respeitam um intervalo de 30 minutos por pet.</small></span>
           </label>
           <label className="flex items-start gap-3 text-sm cursor-pointer">
             <input type="checkbox" className="mt-1" checked={form.notificar_pets_perdidos_regiao===true} onChange={e=>setForm({...form,notificar_pets_perdidos_regiao:e.target.checked})}/>
