@@ -3,6 +3,7 @@ import sharp from 'sharp';
 // Imagem pública do pet para prévias de compartilhamento (sem dados do tutor).
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).end();
+  res.setHeader('Cache-Control','no-store');
   const pet = String(req.query.pet || '');
   if (!/^[a-zA-Z0-9_-]{3,128}$/.test(pet)) return res.status(400).end();
   const url = process.env.SUPABASE_URL || 'https://hlptvfzthfdvjikogjek.supabase.co';
@@ -28,7 +29,6 @@ export default async function handler(req, res) {
     if(output.length>250000) output=await sharp(output).resize({width:720,height:720,fit:'inside',withoutEnlargement:true}).jpeg({quality:70,mozjpeg:true}).toBuffer();
     res.setHeader('Content-Type','image/jpeg');
     res.setHeader('Content-Length',String(output.length));
-    res.setHeader('Cache-Control','public, max-age=300, s-maxage=600');
     res.setHeader('X-Content-Type-Options','nosniff');
     return req.method==='HEAD'?res.status(200).end():res.status(200).send(output);
   } catch (_) { return res.status(500).end(); }

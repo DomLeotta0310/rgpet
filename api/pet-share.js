@@ -6,6 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 
 export default async function handler(req,res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).end();
+  res.setHeader('Cache-Control','no-store');
   const petId = String(req.query.pet || '');
   if (!/^[a-zA-Z0-9_-]{3,128}$/.test(petId)) return res.status(400).send('Identificação inválida');
   const url = process.env.SUPABASE_URL || 'https://hlptvfzthfdvjikogjek.supabase.co';
@@ -24,7 +25,8 @@ export default async function handler(req,res) {
   const origin = 'https://rgpet.netlify.app';
   const shareUrl = origin+'/api/pet-share?pet='+encodeURIComponent(petId)+'&v=2';
   const publicUrl = origin+'/?pet='+encodeURIComponent(petId);
-  const imageUrl = origin+'/api/pet-image?pet='+encodeURIComponent(petId)+'&v=2';
+  const imageUrl = typeof registro.foto === 'string' && /^data:image\/(?:jpeg|png|webp);base64,/.test(registro.foto)
+    ? origin+'/api/pet-image?pet='+encodeURIComponent(petId)+'&v=3' : '';
   const nome = String(registro.nome||'Pet').trim().slice(0,100);
   const title = (registro.is_lost ? 'PET DESAPARECIDO — ' : 'Identificação PetfiQ — ')+nome;
   const description = registro.is_lost
@@ -39,13 +41,13 @@ export default async function handler(req,res) {
     +'<meta property="og:title" content="'+esc(title)+'"/>'
     +'<meta property="og:description" content="'+esc(description)+'"/>'
     +'<meta property="og:url" content="'+esc(shareUrl)+'"/>'
-    +'<meta property="og:image" content="'+esc(imageUrl)+'"/>'
-    +'<meta property="og:image:type" content="image/jpeg"/>'
-    +'<meta property="og:image:secure_url" content="'+esc(imageUrl)+'"/>'
-    +'<meta name="twitter:card" content="summary_large_image"/>'
+    +(imageUrl ? '<meta property="og:image" content="'+esc(imageUrl)+'"/>'
+      +'<meta property="og:image:type" content="image/jpeg"/>'
+      +'<meta property="og:image:secure_url" content="'+esc(imageUrl)+'"/>' : '')
+    +'<meta name="twitter:card" content="'+(imageUrl?'summary_large_image':'summary')+'"/>'
     +'<meta name="twitter:title" content="'+esc(title)+'"/>'
     +'<meta name="twitter:description" content="'+esc(description)+'"/>'
-    +'<meta name="twitter:image" content="'+esc(imageUrl)+'"/>'
+    +(imageUrl ? '<meta name="twitter:image" content="'+esc(imageUrl)+'"/>' : '')
     +'<link rel="canonical" href="'+esc(publicUrl)+'"/>'
     +'</head><body style="font-family:system-ui;text-align:center;padding:40px;color:#12402b">'
     +'<h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'
@@ -53,7 +55,6 @@ export default async function handler(req,res) {
     +'<script>window.location.replace('+JSON.stringify(publicUrl)+');</script>'
     +'</body></html>';
   res.setHeader('Content-Type','text/html; charset=utf-8');
-  res.setHeader('Cache-Control','public, max-age=60, s-maxage=300');
   res.setHeader('X-Content-Type-Options','nosniff');
   return res.status(200).send(html);
 }

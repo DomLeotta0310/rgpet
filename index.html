@@ -24,6 +24,7 @@
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="/foto-publica.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1675,11 +1676,13 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
     local_nascimento: initialPet.local_nascimento || '', pai: initialPet.pai || '', mae: initialPet.mae || '',
     especie: initialPet.especie || '', microchip: initialPet.microchip || '', tem_microchip: initialPet.tem_microchip || false,
     codigo_pingente: initialPet.public_id || '',
+    foto_publica_visivel: initialPet.foto_publica_visivel !== false,
     saude: initialPet.saude || { doencas:'', alergias:'', medicamentos:'', tipoSanguineo:'', comportamento:'Dócil', observacoes:'' },
     emergencia: initialPet.emergencia || { nome:'', telefone:'', relacao:'' }
   } : {
     nome:'', raca:'', porte:'', idade:'', data_nascimento:'', foto:'', sexo:'Macho', castrado:'Não', peso:'', cor_pelagem:'', local_nascimento:'', pai:'', mae:'', especie:'', microchip:'', tem_microchip:false,
     codigo_pingente: codigoInicial || '',
+    foto_publica_visivel: true,
     saude: { doencas:'', alergias:'', medicamentos:'', tipoSanguineo:'Não sei', comportamento:'Não sei', observacoes:'' },
     emergencia: { nome:'', telefone:'', relacao:'' }
   });
@@ -1750,13 +1753,20 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
       }
     }
 
+    let fotoPublica;
+    try {
+      fotoPublica = await window.RGPetFotoPublica.preparar(form.foto, form.foto_publica_visivel, initialPet || {});
+    } catch (erroFoto) {
+      alert(erroFoto.message);
+      return;
+    }
     if (emEdicao) {
-      const { data, error } = await sb.from('pets').update({ nome: form.nome, especie: form.especie, raca: form.raca, porte: form.porte, sexo: form.sexo, castrado: form.castrado, peso: form.peso, cor_pelagem: form.cor_pelagem, idade: form.idade, data_nascimento: form.data_nascimento, local_nascimento: form.local_nascimento, pai: form.pai, mae: form.mae, foto: form.foto, tem_microchip: form.tem_microchip, microchip: form.microchip, saude: form.saude, emergencia: form.emergencia, vaccinations: vacinas }).eq('id', initialPet.id).eq('tutor_id',user.id).select().single();
+      const { data, error } = await sb.from('pets').update({ nome: form.nome, especie: form.especie, raca: form.raca, porte: form.porte, sexo: form.sexo, castrado: form.castrado, peso: form.peso, cor_pelagem: form.cor_pelagem, idade: form.idade, data_nascimento: form.data_nascimento, local_nascimento: form.local_nascimento, pai: form.pai, mae: form.mae, foto: form.foto, ...fotoPublica, tem_microchip: form.tem_microchip, microchip: form.microchip, saude: form.saude, emergencia: form.emergencia, vaccinations: vacinas }).eq('id', initialPet.id).eq('tutor_id',user.id).select().single();
       if (error) { alert('Erro: ' + error.message); setSalvando(false); return; }
       if(destino==='qr' && onAdquirirQR) onAdquirirQR(data); else onSaved(data);
     } else {
       const registroId = 'CL-' + String(Date.now()).slice(-6) + '-' + Math.floor(Math.random()*900+100);
-      const pet = { id: Date.now(), tutor_id: user.id, public_id: finalPublicId, registro_id: registroId, data_registro: new Date().toISOString(), nome: form.nome, especie: form.especie, raca: form.raca, porte: form.porte, sexo: form.sexo, castrado: form.castrado, peso: form.peso, cor_pelagem: form.cor_pelagem, idade: form.idade, data_nascimento: form.data_nascimento, local_nascimento: form.local_nascimento, pai: form.pai, mae: form.mae, foto: form.foto, tem_microchip: form.tem_microchip, microchip: form.microchip, saude: form.saude, emergencia: form.emergencia, vaccinations: vacinas, is_lost: statusPerdido, ...(statusPerdido ? {perdido_em:new Date().toISOString(), bairro_desaparecimento:localDesaparecimento.bairro,cidade_desaparecimento:localDesaparecimento.cidade,uf_desaparecimento:localDesaparecimento.uf} : {}) };
+      const pet = { id: Date.now(), tutor_id: user.id, public_id: finalPublicId, registro_id: registroId, data_registro: new Date().toISOString(), nome: form.nome, especie: form.especie, raca: form.raca, porte: form.porte, sexo: form.sexo, castrado: form.castrado, peso: form.peso, cor_pelagem: form.cor_pelagem, idade: form.idade, data_nascimento: form.data_nascimento, local_nascimento: form.local_nascimento, pai: form.pai, mae: form.mae, foto: form.foto, ...fotoPublica, tem_microchip: form.tem_microchip, microchip: form.microchip, saude: form.saude, emergencia: form.emergencia, vaccinations: vacinas, is_lost: statusPerdido, ...(statusPerdido ? {perdido_em:new Date().toISOString(), bairro_desaparecimento:localDesaparecimento.bairro,cidade_desaparecimento:localDesaparecimento.cidade,uf_desaparecimento:localDesaparecimento.uf} : {}) };
       const { data, error } = await sb.from('pets').insert([pet]).select().single();
       if (error) { alert('Erro: ' + error.message); setSalvando(false); return; }
       if(statusPerdido)void rgpetSendRegional(data.id);
@@ -1810,6 +1820,11 @@ const PetForm = ({ user, initialPet, onSaved, onCancel, codigoInicial, qrAdquiri
               <input type="file" accept="image/*" style={{display:'none'}} onChange={handleFoto} />
             </label>
           </div>
+          <label className="flex items-center gap-2 mt-3">
+            <input type="checkbox" checked={form.foto_publica_visivel} onChange={e=>setForm({...form,foto_publica_visivel:e.target.checked})}/>
+            Mostrar foto na ficha pública
+          </label>
+          <p className="text-xs text-gray-500 mt-1">A foto original continua nos documentos. Esta opção vale para a ficha do QR e o compartilhamento dela.</p>
           <details open={emEdicao||statusPerdido||undefined} className="mt-3 border rounded-xl p-3"><summary className="text-sm font-semibold cursor-pointer" style={{background:"#e6f2e6",color:"#174332",padding:"12px",borderRadius:"9px",border:"1px solid #c9dfce"}}>Situação do pet — {statusPerdido?"Perdido":"Em casa / encontrado"}</summary><div className="mt-3">
             <div className="label">Situação do pet</div>
             <div className="grid grid-cols-2 gap-2" role="group" aria-label="Situação do pet">
